@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+Introducción a Python: variables y tipos de datos.
+
+00:00:05.500 --> 00:00:11.000
+En Python, una variable se crea asignando un valor con el signo igual.
+
+00:00:11.500 --> 00:00:17.000
+Los tipos básicos son: entero, flotante, cadena de texto y booleano.
+
+00:00:17.500 --> 00:00:23.000
+Ejemplo: nombre igual a "Ana" es una cadena. edad igual a 20 es un entero.
+
+00:00:23.500 --> 00:00:30.000
+Python es de tipado dinámico: no necesitas declarar el tipo explícitamente.
+
+00:00:30.500 --> 00:00:37.000
+Puedes verificar el tipo con la función type(), por ejemplo: type(nombre).
+
+00:00:37.500 --> 00:00:44.000
+En la siguiente lección aprenderemos sobre condicionales y bucles.
