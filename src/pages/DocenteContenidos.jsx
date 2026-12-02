@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { Upload, Image, Video, Headphones, CheckCircle, AlertCircle, X, Send, FileText, Eye } from 'lucide-react';
+import { Upload, Image, Video, Headphones, CheckCircle, AlertCircle, X, Send, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useNotif } from '../context/NotifContext';
@@ -178,24 +178,22 @@ export default function DocenteContenidos() {
         )}
 
         {/* Zona drag & drop */}
-        <div
+        <input ref={inputRef} type="file" multiple accept="image/*,video/*,audio/*" style={{ display: 'none' }} onChange={e => addFiles(e.target.files)} aria-hidden="true" />
+        <button
+          type="button"
           onDragOver={e => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
-          role="button"
-          tabIndex={0}
-          aria-label="Zona para subir archivos. Arrastra archivos aquí o presiona Enter para seleccionar"
-          onKeyDown={e => e.key === 'Enter' && inputRef.current?.click()}
           style={{
             border: `2px dashed ${dragging ? 'var(--purple)' : 'var(--border)'}`,
             borderRadius: 20, padding: '36px 24px',
             textAlign: 'center', cursor: 'pointer',
             background: dragging ? 'var(--lilac)' : '#fff',
             transition: 'all 0.2s', marginBottom: 24,
+            width: '100%', color: 'inherit', font: 'inherit',
           }}
         >
-          <input ref={inputRef} type="file" multiple accept="image/*,video/*,audio/*" style={{ display: 'none' }} onChange={e => addFiles(e.target.files)} aria-hidden="true" />
           <div style={{ width: 56, height: 56, borderRadius: 16, background: 'var(--lilac)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
             <Upload size={24} color="var(--purple)" aria-hidden="true" />
           </div>
@@ -210,7 +208,7 @@ export default function DocenteContenidos() {
               <span key={label} className="chip" style={{ background: bg, color }}><Icon size={11} aria-hidden="true" /> {label}</span>
             ))}
           </div>
-        </div>
+        </button>
 
         {/* Barra de progreso global */}
         {files.length > 0 && (

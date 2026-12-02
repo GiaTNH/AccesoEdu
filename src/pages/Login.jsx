@@ -1,25 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, BookOpen, Accessibility, Users, Award, Zap } from 'lucide-react';
+import { Eye, EyeOff, BookOpen, Accessibility, Users, Award, Zap, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 
 const BENEFITS = [
-  { icon: Accessibility, text: 'Diseñado para todos los estudiantes' },
-  { icon: Users,         text: 'Multi-institución con datos aislados' },
-  { icon: Award,         text: 'Cumple estándares WCAG 2.2 AA' },
-  { icon: Zap,           text: 'Adaptable a tus necesidades de accesibilidad' },
+  { icon: Accessibility, text: 'Herramientas de accesibilidad configurables' },
+  { icon: Users,         text: 'Espacios para distintas instituciones' },
+  { icon: Award,         text: 'Opciones para adaptar texto, contraste y movimiento' },
+  { icon: Zap,           text: 'Adaptable a tus necesidades' },
 ];
 
 export default function Login() {
-  const [email, setEmail]       = useState('');
+  const [email, setEmail]     = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [remember, setRemember] = useState(false);
-  const [error, setError]       = useState('');
-  const [loading, setLoading]   = useState(false);
-  const { login }   = useAuth();
-  const navigate    = useNavigate();
+  const [error, setError]     = useState('');
+  const [loading, setLoading] = useState(false);
+  const { login }  = useAuth();
+  const navigate   = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -33,82 +32,90 @@ export default function Login() {
 
   return (
     <>
-      <a href="#login-form" className="skip-link">Saltar al contenido</a>
-      <div style={{ display: 'flex', minHeight: '100vh' }}>
+      <a href="#login-form" className="skip-link">Saltar al formulario de inicio de sesión</a>
 
-        {/* Panel izquierdo */}
+      <div className="login-root">
+        {/* ── Panel izquierdo ── */}
         <motion.div
-          initial={{ opacity: 0, x: -40 }}
+          className="login-left"
+          initial={{ opacity: 0, x: -50 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.55, ease: 'easeOut' }}
-          style={{
-            flex: '0 0 45%',
-            background: 'linear-gradient(160deg, #2E1A4F 0%, #4B2A78 60%, #6D3FB5 100%)',
-            display: 'flex', flexDirection: 'column',
-            justifyContent: 'center', padding: '56px 48px',
-            color: '#fff', position: 'relative', overflow: 'hidden',
-          }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
         >
-          {/* Círculos decorativos */}
-          <div style={{ position: 'absolute', top: -80, right: -80, width: 300, height: 300, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', bottom: -60, left: -60, width: 240, height: 240, borderRadius: '50%', background: 'rgba(255,255,255,0.05)', pointerEvents: 'none' }} />
+          {/* Orbes decorativos */}
+          <div className="login-orb login-orb-1" aria-hidden="true" />
+          <div className="login-orb login-orb-2" aria-hidden="true" />
+          <div className="login-orb login-orb-3" aria-hidden="true" />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 52, position: 'relative' }}>
-            <div style={{ width: 50, height: 50, borderRadius: 16, background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <BookOpen size={24} />
+          {/* Logo */}
+          <div className="login-brand">
+            <div className="login-brand-icon" aria-hidden="true">
+              <BookOpen size={22} />
             </div>
             <div>
-              <span style={{ fontSize: '1.5rem', fontWeight: 800, display: 'block', lineHeight: 1 }}>AccesoEdu</span>
-              <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>Plataforma educativa accesible</span>
+              <span className="login-brand-name">AccesoEdu</span>
+              <span className="login-brand-sub">Plataforma educativa accesible</span>
             </div>
           </div>
 
-          <h1 style={{ fontSize: '1.875rem', fontWeight: 800, marginBottom: 12, lineHeight: 1.25, position: 'relative' }}>
-            Educación accesible<br />para todos
+          <h1 className="login-hero-title">
+            Aprende sin<br />
+            <span className="login-hero-accent">barreras</span>
           </h1>
-          <p style={{ color: 'rgba(255,255,255,0.7)', marginBottom: 44, fontSize: '0.9375rem', position: 'relative' }}>
-            Una plataforma diseñada con inclusión desde el primer día.
+          <p className="login-hero-desc">
+            Una plataforma diseñada desde el primer día para que todos puedan aprender, sin importar sus capacidades.
           </p>
 
-          <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 18, position: 'relative' }}>
+          <ul className="login-benefits" aria-label="Características de la plataforma">
             {BENEFITS.map(({ icon: Icon, text }, i) => (
               <motion.li
                 key={text}
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 + i * 0.1, duration: 0.4 }}
-                style={{ display: 'flex', alignItems: 'center', gap: 14 }}
+                transition={{ delay: 0.4 + i * 0.1 }}
+                className="login-benefit-item"
               >
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(255,255,255,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Icon size={18} aria-hidden="true" />
+                <div className="login-benefit-icon" aria-hidden="true">
+                  <Icon size={16} />
                 </div>
-                <span style={{ fontSize: '0.9375rem', color: 'rgba(255,255,255,0.88)' }}>{text}</span>
+                <span>{text}</span>
               </motion.li>
             ))}
           </ul>
+
+          {/* Estadísticas */}
+          <div className="login-stats" aria-label="Estadísticas de la plataforma">
+            {[['500+', 'Estudiantes'], ['50+', 'Cursos'], ['5+', 'Ajustes de accesibilidad']].map(([val, lbl]) => (
+              <div key={lbl} className="login-stat">
+                <span className="login-stat-val">{val}</span>
+                <span className="login-stat-lbl">{lbl}</span>
+              </div>
+            ))}
+          </div>
         </motion.div>
 
-        {/* Panel derecho */}
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)', padding: '32px' }}>
+        {/* ── Panel derecho ── */}
+        <div className="login-right">
           <motion.div
-            className="card"
+            className="login-card"
             id="login-form"
-            initial={{ opacity: 0, y: 24 }}
+            tabIndex={-1}
+            initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.15 }}
-            style={{ width: '100%', maxWidth: 440, boxShadow: '0 8px 40px rgba(75,42,120,0.12)' }}
+            transition={{ duration: 0.55, delay: 0.15 }}
           >
-            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: 6 }}>Iniciar sesión</h2>
-            <p style={{ color: 'var(--text-sec)', marginBottom: 28, fontSize: '0.9375rem' }}>
-              Ingresa a tu cuenta institucional
-            </p>
+            <div className="login-card-header">
+              <h2>Iniciar sesión</h2>
+              <p>Ingresa a tu cuenta institucional</p>
+            </div>
 
             {error && (
               <motion.div
                 role="alert"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
+                aria-live="assertive"
                 className="alert alert-error"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
               >
                 {error}
               </motion.div>
@@ -123,6 +130,7 @@ export default function Login() {
                   placeholder="tu@institucion.edu"
                   autoComplete="email"
                   className="form-input"
+                  aria-required="true"
                 />
               </div>
 
@@ -138,54 +146,39 @@ export default function Login() {
                     autoComplete="current-password"
                     className="form-input"
                     style={{ paddingRight: 48 }}
+                    aria-required="true"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass(v => !v)}
                     aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-sec)', display: 'flex' }}
+                    className="login-eye-btn"
                   >
                     {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.875rem', fontWeight: 600 }}>
-                  <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} style={{ width: 16, height: 16, accentColor: 'var(--purple)' }} />
-                  Recordar sesión
-                </label>
-                <a href="#" style={{ color: 'var(--purple)', fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none' }}>
-                  ¿Olvidaste tu contraseña?
-                </a>
-              </div>
-
               <motion.button
                 type="submit"
-                className="btn btn-primary"
+                className="btn btn-primary login-submit-btn"
                 disabled={loading}
-                style={{ width: '100%', justifyContent: 'center', padding: '14px', fontSize: '1rem' }}
                 whileHover={{ scale: loading ? 1 : 1.02 }}
                 whileTap={{ scale: loading ? 1 : 0.97 }}
               >
                 {loading ? (
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.4)', borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
+                    <span className="spinner-sm" aria-hidden="true" />
                     Ingresando…
                   </span>
-                ) : 'Ingresar'}
+                ) : (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    Ingresar <ArrowRight size={16} aria-hidden="true" />
+                  </span>
+                )}
               </motion.button>
             </form>
 
-            <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.875rem', color: 'var(--text-sec)' }}>
-              ¿No tienes cuenta?{' '}
-              <a href="#" style={{ color: 'var(--purple)', fontWeight: 700, textDecoration: 'none' }}>Crear cuenta</a>
-            </p>
-
-            <div style={{ marginTop: 20, padding: '12px 16px', background: 'var(--bg)', borderRadius: 12, border: '1px solid var(--border)' }}>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-sec)', fontWeight: 600, marginBottom: 4 }}>Credenciales de demo:</p>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text)' }}><strong>ana@uni-nacional.edu</strong> / password123</p>
-            </div>
           </motion.div>
         </div>
       </div>

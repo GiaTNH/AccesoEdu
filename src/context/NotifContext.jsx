@@ -1,19 +1,10 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { isSupabaseEnabled } from '../lib/backendMode';
 import { useAuth } from './AuthContext';
 
+/* oxlint-disable react(only-export-components) */
 const NotifContext = createContext(null);
-
-const MOCK_NOTIFS = [
-  { id: 1, texto: 'Nueva lección disponible: Trigonometría básica', leida: false, tiempo: 'hace 5 min' },
-  { id: 2, texto: 'Recordatorio: Cuestionario de Historia vence mañana', leida: false, tiempo: 'hace 1 h' },
-  { id: 3, texto: 'Tu progreso en Programación llegó al 90%', leida: false, tiempo: 'hace 2 h' },
-];
-
-const isConfigured = () => {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  return url && url !== 'https://TU_PROYECTO.supabase.co' && !url.includes('placeholder');
-};
 
 function timeAgo(ts) {
   const diff = Math.floor((Date.now() - new Date(ts)) / 1000);
@@ -25,11 +16,11 @@ function timeAgo(ts) {
 
 export function NotifProvider({ children }) {
   const { user } = useAuth();
-  const [notifs, setNotifs] = useState(MOCK_NOTIFS);
+  const [notifs, setNotifs] = useState([]);
 
   // Cargar notificaciones reales cuando hay usuario y Supabase configurado
   useEffect(() => {
-    if (!user || !isConfigured()) return;
+    if (!user || !isSupabaseEnabled()) return;
 
     const load = async () => {
       const { data } = await supabase
@@ -60,7 +51,7 @@ export function NotifProvider({ children }) {
   }, [user]);
 
   const add = useCallback(async (texto) => {
-    if (!isConfigured() || !user) {
+    if (!isSupabaseEnabled() || !user) {
       setNotifs(prev => [{ id: Date.now(), texto, leida: false, tiempo: 'ahora' }, ...prev]);
       return;
     }
@@ -70,14 +61,14 @@ export function NotifProvider({ children }) {
 
   const markRead = useCallback(async (id) => {
     setNotifs(prev => prev.map(n => n.id === id ? { ...n, leida: true } : n));
-    if (isConfigured()) {
+    if (isSupabaseEnabled()) {
       await supabase.from('notificaciones').update({ leida: true }).eq('id', id);
     }
   }, []);
 
   const markAllRead = useCallback(async () => {
     setNotifs(prev => prev.map(n => ({ ...n, leida: true })));
-    if (isConfigured() && user) {
+    if (isSupabaseEnabled() && user) {
       await supabase.from('notificaciones').update({ leida: true }).eq('usuario_id', user.id).eq('leida', false);
     }
   }, [user]);

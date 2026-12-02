@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
 
-const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Administrador' };
+const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Dirección' };
 const ROL_COLOR = { estudiante: 'var(--purple)', docente: 'var(--teal)', admin: 'var(--warn)' };
 const ROL_BG    = { estudiante: 'var(--lilac)',  docente: '#E0F4F4',     admin: 'var(--warn-bg)' };
 
@@ -126,7 +126,7 @@ export default function Perfil() {
                 </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 16 }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label">Rol</label>
                   <div className="form-input" style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.7, cursor: 'not-allowed' }}>

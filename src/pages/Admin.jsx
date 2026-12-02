@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Users, RefreshCw, UserPlus, Edit2, UserX, CheckCircle, XCircle, Crown, GraduationCap, BookOpen, TrendingUp, Shield, X, Save } from 'lucide-react';
+import { Users, UserPlus, Edit2, UserX, CheckCircle, XCircle, GraduationCap, BookOpen, TrendingUp, Shield, X, Save } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useNotif } from '../context/NotifContext';
@@ -7,12 +7,12 @@ import { useNotif } from '../context/NotifContext';
 const fadeUp  = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } };
 const stagger = { show: { transition: { staggerChildren: 0.07 } } };
 
-const PLAN = { nombre: 'Enterprise', total: 150, renovacion: '15 de enero, 2026' };
+const PLAN = { nombre: 'Enterprise · demo', total: 150 };
 
 const INIT_USERS = [
   { id: 1, nombre: 'Ana García López',    email: 'ana@uni-nacional.edu',    rol: 'estudiante', activo: true,  creado: '12 Mar 2024' },
   { id: 2, nombre: 'Prof. Carlos Mendoza',email: 'carlos@uni-nacional.edu', rol: 'docente',    activo: true,  creado: '01 Ene 2024' },
-  { id: 3, nombre: 'Admin Sistema',       email: 'admin@uni-nacional.edu',  rol: 'admin',      activo: true,  creado: '01 Ene 2024' },
+  { id: 3, nombre: 'Dirección de ejemplo', email: 'admin@uni-nacional.edu',  rol: 'admin',      activo: true,  creado: '01 Ene 2024' },
   { id: 4, nombre: 'María Torres Vega',   email: 'maria@uni-nacional.edu',  rol: 'estudiante', activo: true,  creado: '20 Mar 2024' },
   { id: 5, nombre: 'Jorge Ramírez',       email: 'jorge@uni-nacional.edu',  rol: 'estudiante', activo: false, creado: '05 Feb 2024' },
   { id: 6, nombre: 'Dra. Lucía Flores',   email: 'lucia@uni-nacional.edu',  rol: 'docente',    activo: true,  creado: '15 Ene 2024' },
@@ -20,7 +20,7 @@ const INIT_USERS = [
 ];
 
 const ROL_CFG = {
-  admin:      { icon: Shield,       label: 'Admin',      color: 'var(--purple)', bg: 'var(--lilac)' },
+  admin:      { icon: Shield,       label: 'Dirección',  color: 'var(--purple)', bg: 'var(--lilac)' },
   docente:    { icon: GraduationCap,label: 'Docente',    color: 'var(--teal)',   bg: '#E0F4F4' },
   estudiante: { icon: BookOpen,     label: 'Estudiante', color: 'var(--warn)',   bg: 'var(--warn-bg)' },
 };
@@ -38,16 +38,60 @@ function Avatar({ nombre, size = 36 }) {
 
 function Modal({ title, onClose, children }) {
   const firstRef = useRef(null);
-  useEffect(() => { firstRef.current?.focus(); }, []);
+  const dialogRef = useRef(null);
+  const returnFocusRef = useRef(null);
+
+  useEffect(() => {
+    returnFocusRef.current = document.activeElement;
+    firstRef.current?.focus();
+    return () => {
+      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
+    };
+  }, []);
+
+  const handleKeyDown = event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+
+    if (event.key !== 'Tab') return;
+
+    const focusableItems = Array.from(
+      dialogRef.current?.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ) || []
+    );
+    if (focusableItems.length === 0) {
+      event.preventDefault();
+      return;
+    }
+
+    const first = focusableItems[0];
+    const last = focusableItems[focusableItems.length - 1];
+    if (!dialogRef.current?.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <motion.div
       role="dialog" aria-modal="true" aria-labelledby="modal-title"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 300, padding: 16 }}
       onClick={e => e.target === e.currentTarget && onClose()}
-      onKeyDown={e => e.key === 'Escape' && onClose()}
+      onKeyDown={handleKeyDown}
     >
       <motion.div
+        ref={dialogRef}
         className="card"
         style={{ width: '100%', maxWidth: 460 }}
         initial={{ scale: 0.94, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.94, y: 20 }}
@@ -63,9 +107,29 @@ function Modal({ title, onClose, children }) {
   );
 }
 
+function UserFormFields({ form, setForm }) {
+  return (
+    <>
+      {[{ id: 'f-nombre', label: 'Nombre completo', type: 'text', key: 'nombre', ph: 'Nombre Apellido' }, { id: 'f-email', label: 'Correo electrónico', type: 'email', key: 'email', ph: 'correo@institucion.edu' }].map(f => (
+        <div key={f.id} className="form-group">
+          <label htmlFor={f.id} className="form-label">{f.label}</label>
+          <input id={f.id} type={f.type} required value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} placeholder={f.ph} className="form-input" />
+        </div>
+      ))}
+      <div className="form-group">
+        <label htmlFor="f-rol" className="form-label">Rol</label>
+        <select id="f-rol" value={form.rol} onChange={e => setForm(p => ({ ...p, rol: e.target.value }))} className="form-input">
+          <option value="estudiante">Estudiante</option>
+          <option value="docente">Docente</option>
+        </select>
+      </div>
+    </>
+  );
+}
+
 export default function Admin() {
   const [usuarios, setUsuarios] = useState(INIT_USERS);
-  const [filterRol, setFilterRol] = useState('todos');
+  const [filterRol, setFilterRol] = useState('estudiante');
   const [showAdd, setShowAdd] = useState(false);
   const [editUser, setEditUser] = useState(null);
   const [form, setForm] = useState({ nombre: '', email: '', rol: 'estudiante' });
@@ -73,9 +137,7 @@ export default function Admin() {
 
   const activos = usuarios.filter(u => u.activo).length;
   const usoPct = Math.round((activos / PLAN.total) * 100);
-  const usoColor = usoPct >= 90 ? 'var(--error)' : usoPct >= 75 ? 'var(--warn)' : 'var(--success)';
-
-  const filtered = filterRol === 'todos' ? usuarios : usuarios.filter(u => u.rol === filterRol);
+  const filtered = usuarios.filter(u => u.rol === filterRol);
 
   const toggleActive = (u) => {
     // Respetar límite del plan al activar
@@ -122,25 +184,6 @@ export default function Admin() {
     { icon: TrendingUp,   label: 'Usuarios activos',   value: activos,                            color: 'var(--success)', bg: 'var(--success-bg)' },
   ];
 
-  const FormFields = () => (
-    <>
-      {[{ id: 'f-nombre', label: 'Nombre completo', type: 'text', key: 'nombre', ph: 'Nombre Apellido' }, { id: 'f-email', label: 'Correo electrónico', type: 'email', key: 'email', ph: 'correo@institucion.edu' }].map(f => (
-        <div key={f.id} className="form-group">
-          <label htmlFor={f.id} className="form-label">{f.label}</label>
-          <input id={f.id} type={f.type} required value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} placeholder={f.ph} className="form-input" />
-        </div>
-      ))}
-      <div className="form-group">
-        <label htmlFor="f-rol" className="form-label">Rol</label>
-        <select id="f-rol" value={form.rol} onChange={e => setForm(p => ({ ...p, rol: e.target.value }))} className="form-input">
-          <option value="estudiante">Estudiante</option>
-          <option value="docente">Docente</option>
-          <option value="admin">Administrador</option>
-        </select>
-      </div>
-    </>
-  );
-
   return (
     <AppLayout>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
@@ -148,7 +191,7 @@ export default function Admin() {
         <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h1 id="page-heading" tabIndex={-1} style={{ fontSize: '1.6875rem', fontWeight: 800, marginBottom: 4, outline: 'none' }}>
-              Panel de administración
+              Panel de Dirección
             </h1>
             <p style={{ color: 'var(--text-sec)', fontSize: '0.9375rem' }}>Universidad Nacional · Multi-tenant</p>
           </div>
@@ -162,10 +205,10 @@ export default function Admin() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Crown size={22} aria-hidden="true" />
+                <Users size={22} aria-hidden="true" />
               </div>
               <div>
-                <p style={{ opacity: 0.7, fontSize: '0.8rem', marginBottom: 2 }}>Plan actual</p>
+                <p style={{ opacity: 0.7, fontSize: '0.8rem', marginBottom: 2 }}>Capacidad institucional</p>
                 <p style={{ fontWeight: 800, fontSize: '1.1rem' }}>{PLAN.nombre}</p>
               </div>
             </div>
@@ -177,16 +220,18 @@ export default function Admin() {
               <div style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 4, height: 8, overflow: 'hidden' }} role="progressbar" aria-valuenow={activos} aria-valuemin={0} aria-valuemax={PLAN.total} aria-label={`${activos} de ${PLAN.total} usuarios activos`}>
                 <div style={{ width: `${usoPct}%`, height: '100%', background: '#FFB400', borderRadius: 4, transition: 'width 0.4s' }} />
               </div>
-              <p style={{ fontSize: '0.75rem', opacity: 0.7, marginTop: 6 }}>Renovación: {PLAN.renovacion}</p>
+              <p style={{ fontSize: '0.75rem', opacity: 0.7, marginTop: 6 }}>Límite ilustrativo. La facturación no está integrada en esta versión local.</p>
             </div>
-            <button className="btn" style={{ background: '#FFB400', color: '#1D1530', fontWeight: 700 }} aria-label="Renovar plan Enterprise" onClick={() => addNotif('Solicitud de renovación de plan enviada.')}>
-              <RefreshCw size={15} aria-hidden="true" /> Renovar plan
-            </button>
           </div>
         </div>
 
+        <div role="note" className="alert alert-warn" style={{ marginBottom: 20 }}>
+          <Users size={17} aria-hidden="true" />
+          Datos de demostración: los cambios de usuarios solo viven en esta sesión y aún no se guardan en PostgreSQL.
+        </div>
+
         {/* Estadísticas */}
-        <motion.div variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>
+        <motion.div variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 16, marginBottom: 24 }}>
           {STATS.map(({ icon: Icon, label, value, color, bg }) => (
             <motion.div key={label} variants={fadeUp} className="stat-card">
               <div className="stat-icon" style={{ background: bg }}>
@@ -207,9 +252,9 @@ export default function Admin() {
               <Users size={16} color="var(--purple)" aria-hidden="true" /> Usuarios de la institución
             </h2>
             <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="Filtrar por rol">
-              {['todos', 'estudiante', 'docente', 'admin'].map(r => (
+              {['estudiante', 'docente', 'admin'].map(r => (
                 <button key={r} onClick={() => setFilterRol(r)} className={filterRol === r ? 'btn btn-primary' : 'btn btn-secondary'} style={{ padding: '6px 14px', fontSize: '0.8rem' }} aria-pressed={filterRol === r}>
-                  {r === 'todos' ? 'Todos' : ROL_CFG[r].label}
+                  {ROL_CFG[r].label === 'Dirección' ? 'Dirección' : ROL_CFG[r].label}
                 </button>
               ))}
             </div>
@@ -276,7 +321,7 @@ export default function Admin() {
       {showAdd && (
         <Modal title="Nuevo usuario" onClose={() => setShowAdd(false)}>
           <form onSubmit={handleAddUser}>
-            <FormFields />
+            <UserFormFields form={form} setForm={setForm} />
             <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
               <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowAdd(false)}>Cancelar</button>
               <button type="submit" className="btn btn-primary" style={{ flex: 1 }}><UserPlus size={15} aria-hidden="true" /> Crear usuario</button>
@@ -290,7 +335,7 @@ export default function Admin() {
       {editUser && (
         <Modal title={`Editar: ${editUser.nombre}`} onClose={() => setEditUser(null)}>
           <form onSubmit={handleSaveEdit}>
-            <FormFields />
+            <UserFormFields form={form} setForm={setForm} />
             <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
               <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setEditUser(null)}>Cancelar</button>
               <button type="submit" className="btn btn-primary" style={{ flex: 1 }}><Save size={15} aria-hidden="true" /> Guardar cambios</button>

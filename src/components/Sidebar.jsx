@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { BookOpen, LayoutDashboard, User, Upload, Shield, LogOut, GraduationCap, Menu, X } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { useSpeechNav } from '../context/SpeechNavContext';
 
 const NAV = {
   estudiante: [
@@ -28,34 +27,12 @@ const NAV = {
   ],
 };
 
-export function Sidebar() {
-  const navigate  = useNavigate();
-  const location  = useLocation();
-  const { user, logout } = useAuth();
-  const { speak } = useSpeechNav();
-  const items     = NAV[user?.rol] || NAV.estudiante;
-  const [open, setOpen] = useState(false);
-
-  // Cerrar sidebar al cambiar de ruta en móvil
-  useEffect(() => { setOpen(false); }, [location.pathname]);
-
-  // Cerrar con Escape
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('keydown', h);
-    return () => document.removeEventListener('keydown', h);
-  }, []);
-
-  const handleNav = (label, path) => {
-    speak(`Navegando a ${label}`);
-    navigate(path);
-  };
-
-  const SidebarContent = () => (
+function SidebarContent({ items, location, user, handleNav, logout }) {
+  return (
     <>
       <motion.button
         className="sidebar-logo"
-        onClick={() => handleNav('Panel principal', '/dashboard')}
+        onClick={() => handleNav('/dashboard')}
         style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, padding: 0 }}
         aria-label="AccesoEdu — ir al panel principal"
         whileHover={{ scale: 1.03 }}
@@ -81,18 +58,11 @@ export function Sidebar() {
             >
               <button
                 className={`nav-item${isActive ? ' active' : ''}`}
-                onClick={() => handleNav(label, path)}
+                onClick={() => handleNav(path)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={`${label}${isActive ? ', página actual' : ''}`}
                 style={{ position: 'relative' }}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="sidebar-active"
-                    style={{ position: 'absolute', inset: 0, background: '#fff', borderRadius: 12, zIndex: 0 }}
-                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                  />
-                )}
                 <Icon size={18} aria-hidden="true" />
                 {label}
               </button>
@@ -105,7 +75,7 @@ export function Sidebar() {
 
       <motion.button
         className="nav-item"
-        onClick={() => { speak('Cerrando sesión'); logout(); navigate('/login'); }}
+        onClick={() => { logout(); handleNav('/login'); }}
         aria-label="Cerrar sesión"
         whileHover={{ x: 3 }}
       >
@@ -114,23 +84,94 @@ export function Sidebar() {
       </motion.button>
     </>
   );
+}
+
+export function Sidebar() {
+  const navigate  = useNavigate();
+  const location  = useLocation();
+  const { user, logout } = useAuth();
+  const items     = NAV[user?.rol] || NAV.estudiante;
+  const [open, setOpen] = useState(false);
+  const hamburgerRef = useRef(null);
+  const mobileMenuRef = useRef(null);
+
+  // Cerrar sidebar al cambiar de ruta en móvil
+  useEffect(() => { setOpen(false); }, [location.pathname]);
+
+  // Keep keyboard focus inside the modal navigation drawer.
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const getFocusableItems = () => Array.from(
+      mobileMenuRef.current?.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ) || []
+    );
+    const focusableItems = getFocusableItems();
+    focusableItems[0]?.focus();
+
+    const handleKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        hamburgerRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+
+      const currentItems = getFocusableItems();
+      if (currentItems.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = currentItems[0];
+      const last = currentItems[currentItems.length - 1];
+      if (!mobileMenuRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
+
+  const closeMenu = () => {
+    setOpen(false);
+    hamburgerRef.current?.focus();
+  };
+  const handleNav = path => {
+    if (open && location.pathname === path) {
+      closeMenu();
+      return;
+    }
+    navigate(path);
+  };
 
   return (
     <>
       {/* Botón hamburguesa — solo visible en móvil */}
       <button
+        ref={hamburgerRef}
         className="hamburger-btn"
         onClick={() => setOpen(v => !v)}
         aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
         aria-expanded={open}
-        aria-controls="sidebar-nav"
       >
         {open ? <X size={22} /> : <Menu size={22} />}
       </button>
 
       {/* Sidebar desktop */}
       <nav className="sidebar sidebar-desktop" id="sidebar-nav" aria-label="Navegación principal">
-        <SidebarContent />
+        <SidebarContent items={items} location={location} user={user} handleNav={handleNav} logout={logout} />
       </nav>
 
       {/* Sidebar móvil con overlay */}
@@ -142,27 +183,31 @@ export function Sidebar() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setOpen(false)}
+              onClick={closeMenu}
               aria-hidden="true"
             />
-            <motion.nav
+            <motion.div
+              ref={mobileMenuRef}
               className="sidebar sidebar-mobile"
-              id="sidebar-nav-mobile"
-              aria-label="Navegación principal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menú de navegación"
               initial={{ x: -260 }}
               animate={{ x: 0 }}
               exit={{ x: -260 }}
               transition={{ type: 'spring', stiffness: 340, damping: 32 }}
             >
               <button
-                onClick={() => setOpen(false)}
+                onClick={closeMenu}
                 style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: 8, padding: 6, cursor: 'pointer', color: '#fff' }}
                 aria-label="Cerrar menú"
               >
                 <X size={18} />
               </button>
-              <SidebarContent />
-            </motion.nav>
+              <nav aria-label="Navegación principal">
+                <SidebarContent items={items} location={location} user={user} handleNav={handleNav} logout={logout} />
+              </nav>
+            </motion.div>
           </>
         )}
       </AnimatePresence>

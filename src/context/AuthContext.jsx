@@ -1,29 +1,16 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { isSupabaseEnabled } from '../lib/backendMode';
 
+/* oxlint-disable react(only-export-components) */
 const AuthContext = createContext(null);
-
-const MOCK_USERS = [
-  { id: 'mock-1', nombre: 'Ana García López',     email: 'ana@uni-nacional.edu',    password: 'password123', rol: 'estudiante', institucion: 'Universidad Nacional', institucion_id: 'inst-1' },
-  { id: 'mock-2', nombre: 'Prof. Carlos Mendoza', email: 'carlos@uni-nacional.edu', password: 'password123', rol: 'docente',    institucion: 'Universidad Nacional', institucion_id: 'inst-1' },
-  { id: 'mock-3', nombre: 'Admin Sistema',        email: 'admin@uni-nacional.edu',  password: 'password123', rol: 'admin',      institucion: 'Universidad Nacional', institucion_id: 'inst-1' },
-];
-
-const isConfigured = () => {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  return url && url !== 'https://TU_PROYECTO.supabase.co' && !url.includes('placeholder');
-};
 
 export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!isConfigured()) {
-      const saved = sessionStorage.getItem('accesoedu_user');
-      if (saved) {
-        try { setUser(JSON.parse(saved)); } catch { /* ignore */ }
-      }
+    if (!isSupabaseEnabled()) {
       setLoading(false);
       return;
     }
@@ -61,15 +48,8 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (email, password) => {
-    if (!isConfigured()) {
-      const found = MOCK_USERS.find(u => u.email === email && u.password === password);
-      if (found) {
-        const { password: _, ...safe } = found;
-        setUser(safe);
-        sessionStorage.setItem('accesoedu_user', JSON.stringify(safe));
-        return { ok: true };
-      }
-      return { ok: false, error: 'Correo o contraseña incorrectos.' };
+    if (!isSupabaseEnabled()) {
+      return { ok: false, error: 'El servicio de autenticación no está configurado.' };
     }
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, error: 'Correo o contraseña incorrectos.' };
@@ -77,7 +57,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    if (!isConfigured()) {
+    if (!isSupabaseEnabled()) {
       sessionStorage.removeItem('accesoedu_user');
     } else {
       await supabase.auth.signOut();
@@ -86,7 +66,7 @@ export function AuthProvider({ children }) {
   };
 
   const updateProfile = async (fields) => {
-    if (!isConfigured()) {
+    if (!isSupabaseEnabled()) {
       const updated = { ...user, ...fields };
       setUser(updated);
       sessionStorage.setItem('accesoedu_user', JSON.stringify(updated));

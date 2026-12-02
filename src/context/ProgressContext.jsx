@@ -1,30 +1,21 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { isSupabaseEnabled } from '../lib/backendMode';
 import { useAuth } from './AuthContext';
 
 const ProgressContext = createContext(null);
 
-// Datos iniciales mock para desarrollo
-const MOCK_INITIAL = {
-  1: { progreso: 68, completadas: [0] },
-  2: { progreso: 35, completadas: [0, 1] },
-  3: { progreso: 90, completadas: [0, 1] },
-};
-
-const isConfigured = () => {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  return url && url !== 'https://TU_PROYECTO.supabase.co' && !url.includes('placeholder');
-};
+/* oxlint-disable react(only-export-components) */
 
 export function ProgressProvider({ children }) {
   const { user } = useAuth();
   // data: { [cursoId]: { progreso, completadas: [leccionIdx] } }
-  const [data, setData] = useState(MOCK_INITIAL);
+  const [data, setData] = useState({});
   // leccionIdMap: { [cursoId_leccionIdx]: uuid } — mapeo para Supabase
   const [leccionIdMap, setLeccionIdMap] = useState({});
 
   useEffect(() => {
-    if (!user || !isConfigured()) return;
+    if (!user || !isSupabaseEnabled()) return;
 
     const load = async () => {
       // Cargar progreso de inscripciones
@@ -77,7 +68,7 @@ export function ProgressProvider({ children }) {
       return { ...prev, [cursoId]: { progreso, completadas } };
     });
 
-    if (!isConfigured() || !user) return;
+    if (!isSupabaseEnabled() || !user) return;
 
     // Persistir en Supabase
     const leccionUuid = leccionIdMap[`${cursoId}_${leccionIdx}`];

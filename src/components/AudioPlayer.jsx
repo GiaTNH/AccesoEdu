@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Mic } from 'lucide-react';
+import { Play, Pause, Mic } from 'lucide-react';
 import { announce } from './AppLayout';
+import { useAccessibility } from '../context/AccessibilityContext';
 
 export function AudioPlayer({ text, title }) {
   const [speaking, setSpeaking] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [rate, setRate] = useState(1);
+  const { prefs, update } = useAccessibility();
+  const rate = prefs.voiceSpeed;
   const uttRef = useRef(null);
 
   const stop = useCallback(() => {
@@ -17,10 +19,21 @@ export function AudioPlayer({ text, title }) {
   useEffect(() => () => stop(), [stop]);
 
   const speak = () => {
-    if (!window.speechSynthesis) { announce('Tu navegador no soporta síntesis de voz.'); return; }
+    if (!('speechSynthesis' in window)) { announce('Tu navegador no soporta síntesis de voz.'); return; }
     stop();
     const utt = new SpeechSynthesisUtterance(text);
-    utt.lang = 'es-ES';
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = ['es-PE', 'es-MX', 'es-419'];
+    const voice = preferred
+      .map(lang => voices.find(item => item.lang.toLowerCase() === lang.toLowerCase()))
+      .find(Boolean)
+      || voices.find(item => item.lang.toLowerCase() === navigator.language.toLowerCase())
+      || voices.find(item => item.lang.toLowerCase().startsWith('es'));
+    utt.lang = navigator.language || 'es-PE';
+    if (voice) {
+      utt.voice = voice;
+      utt.lang = voice.lang;
+    }
     utt.rate = rate;
     utt.onstart = () => { setSpeaking(true); setPaused(false); announce('Reproduciendo lección en voz'); };
     utt.onend = () => { setSpeaking(false); setPaused(false); announce('Lección de audio finalizada'); };
@@ -43,7 +56,7 @@ export function AudioPlayer({ text, title }) {
   };
 
   const changeRate = (r) => {
-    setRate(r);
+    update('voiceSpeed', r);
     if (speaking) { stop(); setTimeout(speak, 100); }
   };
 

@@ -1,38 +1,21 @@
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useSpeechNav } from '../context/SpeechNavContext';
 
-const ROUTE_NAMES = {
-  '/dashboard':          'Panel principal',
-  '/cursos':             'Mis cursos',
-  '/accesibilidad':      'Perfil de accesibilidad',
-  '/docente/contenidos': 'Gestión de contenidos',
-  '/admin':              'Panel de administración',
-};
-
-function getRouteName(pathname) {
-  if (pathname.startsWith('/leccion/'))      return 'Lección';
-  if (pathname.startsWith('/cuestionario/')) return 'Cuestionario';
-  return ROUTE_NAMES[pathname] || 'Página';
-}
-
+/* oxlint-disable react(only-export-components) */
 export function AppLayout({ children }) {
   const location = useLocation();
-  const { speak } = useSpeechNav();
 
   useEffect(() => {
     const el = document.getElementById('page-heading');
-    if (el) {
-      el.focus();
-      setTimeout(() => {
-        const title = el.textContent?.trim();
-        if (title) speak(`${title}. ${getRouteName(location.pathname)}`);
-      }, 150);
-    }
-  }, [location.pathname]); // eslint-disable-line
+    el?.focus();
+  }, [location.pathname]);
+
+  // Compatibility: legacy pages still pass children; the application router
+  // passes no children and renders the page through <Outlet/>.
+  if (children) return children;
 
   return (
     <>
@@ -53,7 +36,7 @@ export function AppLayout({ children }) {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25, ease: 'easeOut' }}
             >
-              {children}
+              <Outlet />
             </motion.main>
           </AnimatePresence>
         </div>

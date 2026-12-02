@@ -73,6 +73,7 @@ export default function Leccion() {
   const [activeTab, setActiveTab] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
   const headingRef = useRef(null);
+  const tabRefs = useRef({});
 
   const current = course.lecciones[currentIdx];
   const { completadas } = getProgress(cursoId);
@@ -112,6 +113,30 @@ export default function Leccion() {
     ...(current.tipo === 'video' ? [{ key: 'video', icon: Video, label: 'Video con subtítulos' }] : []),
   ];
 
+  const handleTabKeyDown = (e, index) => {
+    let nextIndex;
+    switch (e.key) {
+      case 'ArrowRight':
+        nextIndex = index === TABS.length - 1 ? 0 : index + 1;
+        break;
+      case 'ArrowLeft':
+        nextIndex = index === 0 ? TABS.length - 1 : index - 1;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = TABS.length - 1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    const nextTab = TABS[nextIndex];
+    setActiveTab(nextTab.key);
+    tabRefs.current[nextTab.key]?.focus();
+  };
+
   return (
     <AppLayout>
       {/* Breadcrumb */}
@@ -125,7 +150,7 @@ export default function Leccion() {
         <span>{current.titulo}</span>
       </nav>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 290px', gap: 20, alignItems: 'start' }}>
+      <div className="lesson-layout">
 
         {/* ── Contenido principal ── */}
         <div>
@@ -163,11 +188,14 @@ export default function Leccion() {
                 <button
                   key={key}
                   role="tab"
+                  ref={el => { tabRefs.current[key] = el; }}
                   id={`tab-${key}`}
                   aria-selected={activeTab === key}
                   aria-controls={`panel-${key}`}
+                  tabIndex={activeTab === key ? 0 : -1}
                   className="tab-btn"
                   onClick={() => setActiveTab(key)}
+                  onKeyDown={e => handleTabKeyDown(e, TABS.findIndex(tab => tab.key === key))}
                 >
                   <Icon size={15} aria-hidden="true" /> {label}
                 </button>

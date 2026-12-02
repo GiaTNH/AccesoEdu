@@ -1,10 +1,11 @@
-import { BookOpen, Clock, CheckCircle, PlayCircle, Calculator, Globe, Code, TrendingUp, ArrowRight } from 'lucide-react';
+import { BookOpen, Clock, CheckCircle, PlayCircle, Calculator, Globe, Code, TrendingUp, ArrowRight, Users, GraduationCap, Upload } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AppLayout } from '../components/AppLayout';
+import { AccessibilityWelcome } from '../components/AccessibilityWelcome';
 import { ProgressRing } from '../components/ProgressRing';
 import { useAuth } from '../context/AuthContext';
 import { useProgress } from '../context/ProgressContext';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const COURSES = [
   { id: 1, title: 'Matemáticas Básicas',           desc: 'Álgebra y geometría fundamental',  icon: Calculator, color: '#4B2A78', bg: '#EFE6FA', lessons: 5, nextLesson: 'Ecuaciones lineales',    tag: 'En progreso' },
@@ -15,11 +16,125 @@ const COURSES = [
 const fadeUp = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 const stagger = { show: { transition: { staggerChildren: 0.08 } } };
 
+function AdminDashboard({ user, navigate }) {
+  const stats = [
+    { icon: Users, label: 'Estudiantes activos', value: '3', color: '#4B2A78', bg: '#EFE6FA' },
+    { icon: GraduationCap, label: 'Docentes', value: '2', color: '#0E7C7B', bg: '#E0F4F4' },
+    { icon: BookOpen, label: 'Cursos publicados', value: '3', color: '#8A5300', bg: '#FFF0D2' },
+  ];
+
+  return (
+    <AppLayout>
+      <motion.section
+        aria-label="Resumen de dirección académica"
+        initial={{ opacity: 0, y: -16 }}
+        animate={{ opacity: 1, y: 0 }}
+        style={{ background: 'linear-gradient(120deg, #2E1A4F, #4B2A78 68%, #0E7C7B)', borderRadius: 22, padding: '32px 36px', color: '#fff', marginBottom: 24 }}
+      >
+        <p style={{ color: 'rgba(255,255,255,0.72)', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>Dirección académica</p>
+        <h1 id="page-heading" tabIndex={-1} style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: 8, outline: 'none' }}>Bienvenida, {user?.nombre?.split(' ')[0] || 'Dirección'}</h1>
+        <p style={{ color: 'rgba(255,255,255,0.82)' }}>{user?.institucion || 'Tu institución'} · administración de usuarios y oferta académica</p>
+      </motion.section>
+
+      <AccessibilityWelcome />
+
+      <p className="chip chip-warn" style={{ marginBottom: 14 }}>Cifras de ejemplo</p>
+      <motion.section aria-label="Indicadores institucionales" variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, marginBottom: 28 }}>
+        {stats.map(({ icon: Icon, label, value, color, bg }) => (
+          <motion.div key={label} variants={fadeUp} className="stat-card">
+            <div className="stat-icon" style={{ background: bg }}><Icon size={21} color={color} aria-hidden="true" /></div>
+            <div><p style={{ fontSize: '1.55rem', fontWeight: 800, lineHeight: 1 }}>{value}</p><p style={{ fontSize: '0.8rem', color: 'var(--text-sec)', marginTop: 5 }}>{label}</p></div>
+          </motion.div>
+        ))}
+      </motion.section>
+
+      <section aria-labelledby="admin-actions-title">
+        <h2 id="admin-actions-title" style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: 14 }}>Gestión institucional</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
+          <article className="card">
+            <div className="stat-icon" style={{ background: '#EFE6FA', marginBottom: 14 }}><Users size={21} color="#4B2A78" aria-hidden="true" /></div>
+            <h3 style={{ fontWeight: 800, marginBottom: 6 }}>Personas y accesos</h3>
+            <p style={{ color: 'var(--text-sec)', fontSize: '0.875rem', lineHeight: 1.6, marginBottom: 18 }}>Administra las cuentas, los roles institucionales y el estado de acceso.</p>
+            <button className="btn btn-primary" onClick={() => navigate('/admin')}><Users size={16} aria-hidden="true" /> Gestionar usuarios</button>
+          </article>
+          <article className="card">
+            <div className="stat-icon" style={{ background: '#E0F4F4', marginBottom: 14 }}><BookOpen size={21} color="#0E7C7B" aria-hidden="true" /></div>
+            <h3 style={{ fontWeight: 800, marginBottom: 6 }}>Oferta académica</h3>
+            <p style={{ color: 'var(--text-sec)', fontSize: '0.875rem', lineHeight: 1.6, marginBottom: 18 }}>Consulta los cursos de la institución y la asignación de docentes.</p>
+            <button className="btn btn-secondary" onClick={() => navigate('/cursos')}><BookOpen size={16} aria-hidden="true" /> Revisar cursos</button>
+          </article>
+        </div>
+      </section>
+    </AppLayout>
+  );
+}
+
+function TeacherDashboard({ user, navigate }) {
+  const stats = [
+    { icon: BookOpen, label: 'Cursos a cargo', value: '2', color: '#4B2A78', bg: '#EFE6FA' },
+    { icon: Users, label: 'Estudiantes inscritos', value: '48', color: '#0E7C7B', bg: '#E0F4F4' },
+    { icon: Clock, label: 'Actividades por revisar', value: '6', color: '#8A5300', bg: '#FFF0D2' },
+  ];
+  const courses = [
+    { title: 'Matemáticas Básicas', group: '2 grupos', students: 28, next: 'Ecuaciones lineales' },
+    { title: 'Historia Universal', group: '1 grupo', students: 20, next: 'Revolución Francesa' },
+  ];
+
+  return (
+    <AppLayout>
+      <motion.section
+        aria-label="Panel docente"
+        initial={{ opacity: 0, y: -16 }}
+        animate={{ opacity: 1, y: 0 }}
+        style={{ background: 'linear-gradient(120deg, #2E1A4F, #4B2A78 65%, #0E7C7B)', borderRadius: 22, padding: '32px 36px', color: '#fff', marginBottom: 24 }}
+      >
+        <p style={{ color: 'rgba(255,255,255,0.72)', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>Espacio docente</p>
+        <h1 id="page-heading" tabIndex={-1} style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: 8, outline: 'none' }}>Hola, {user?.nombre?.split(' ')[0] || 'docente'}</h1>
+        <p style={{ color: 'rgba(255,255,255,0.82)', marginBottom: 20 }}>Organiza tus cursos, comparte materiales accesibles y acompaña a tus estudiantes.</p>
+        <button className="btn" onClick={() => navigate('/docente/contenidos')} style={{ background: '#fff', color: 'var(--purple)' }}><Upload size={16} aria-hidden="true" /> Gestionar contenidos</button>
+      </motion.section>
+
+      <AccessibilityWelcome />
+
+      <p className="chip chip-warn" style={{ marginBottom: 14 }}>Cifras de ejemplo</p>
+      <motion.section aria-label="Resumen de enseñanza" variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, marginBottom: 28 }}>
+        {stats.map(({ icon: Icon, label, value, color, bg }) => (
+          <motion.div key={label} variants={fadeUp} className="stat-card">
+            <div className="stat-icon" style={{ background: bg }}><Icon size={21} color={color} aria-hidden="true" /></div>
+            <div><p style={{ fontSize: '1.55rem', fontWeight: 800, lineHeight: 1 }}>{value}</p><p style={{ fontSize: '0.8rem', color: 'var(--text-sec)', marginTop: 5 }}>{label}</p></div>
+          </motion.div>
+        ))}
+      </motion.section>
+
+      <section aria-labelledby="teacher-courses-title">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+          <h2 id="teacher-courses-title" style={{ fontSize: '1.1rem', fontWeight: 800 }}>Cursos que enseñas</h2>
+          <button className="btn btn-ghost" onClick={() => navigate('/cursos')}>Ver cursos <ArrowRight size={15} aria-hidden="true" /></button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
+          {courses.map(course => (
+            <article key={course.title} className="card">
+              <span className="chip chip-purple" style={{ marginBottom: 12 }}><BookOpen size={13} aria-hidden="true" /> {course.group}</span>
+              <h3 style={{ fontWeight: 800, marginBottom: 6 }}>{course.title}</h3>
+              <p style={{ color: 'var(--text-sec)', fontSize: '0.85rem', marginBottom: 4 }}>{course.students} estudiantes inscritos</p>
+              <p style={{ color: 'var(--text-sec)', fontSize: '0.85rem', marginBottom: 16 }}>Siguiente tema: {course.next}</p>
+              <button className="btn btn-secondary" onClick={() => navigate('/docente/contenidos')}><Upload size={15} aria-hidden="true" /> Abrir materiales</button>
+            </article>
+          ))}
+        </div>
+      </section>
+    </AppLayout>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const { getProgress } = useProgress();
   const navigate = useNavigate();
   const firstName = user?.nombre?.split(' ')[0] || 'Estudiante';
+
+  if (user?.rol === 'admin') return <AdminDashboard user={user} navigate={navigate} />;
+  if (user?.rol === 'docente') return <TeacherDashboard user={user} navigate={navigate} />;
 
   const progresses = COURSES.map(c => ({ ...c, progress: getProgress(c.id).progreso }));
   const totalCompletadas = COURSES.reduce((a, c) => a + getProgress(c.id).completadas.length, 0);
@@ -91,13 +206,15 @@ export default function Dashboard() {
         </div>
       </motion.section>
 
+      <AccessibilityWelcome />
+
       {/* Estadísticas */}
       <motion.section
         aria-label="Estadísticas de aprendizaje"
         variants={stagger}
         initial="hidden"
         animate="show"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 32 }}
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 16, marginBottom: 32 }}
       >
         {STATS.map(({ icon: Icon, label, value, color, bg }) => (
           <motion.div key={label} variants={fadeUp} className="stat-card">
@@ -132,19 +249,19 @@ export default function Dashboard() {
           variants={stagger}
           initial="hidden"
           animate="show"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20 }}
         >
           {progresses.map(({ id, title, desc, icon: Icon, color, bg, progress, lessons, nextLesson, tag }) => (
             <motion.article
               key={id}
               variants={fadeUp}
               className="course-card"
-              onClick={() => navigate(`/leccion/${id}`)}
-              role="button"
-              tabIndex={0}
-              aria-label={`${title}, ${progress}% completado`}
-              onKeyDown={e => e.key === 'Enter' && navigate(`/leccion/${id}`)}
             >
+              <Link
+                to={`/leccion/${id}`}
+                aria-label={`Abrir ${title}, ${progress}% completado`}
+                style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}
+              >
               {/* Header coloreado */}
               <div style={{ background: bg, padding: '20px 20px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -183,16 +300,15 @@ export default function Dashboard() {
                   <span style={{ fontWeight: 600 }}>{nextLesson}</span>
                 </div>
 
-                <motion.button
+                <span
                   className="btn btn-primary"
-                  style={{ width: '100%', padding: '10px', fontSize: '0.875rem' }}
-                  onClick={e => { e.stopPropagation(); navigate(`/leccion/${id}`); }}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
+                  aria-hidden="true"
+                  style={{ width: '100%', padding: '10px', fontSize: '0.875rem', display: 'flex', justifyContent: 'center' }}
                 >
                   <PlayCircle size={15} aria-hidden="true" /> Continuar
-                </motion.button>
+                </span>
               </div>
+              </Link>
             </motion.article>
           ))}
         </motion.div>

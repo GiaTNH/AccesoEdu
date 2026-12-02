@@ -6,7 +6,7 @@ import { useAccessibility } from '../context/AccessibilityContext';
 import { useNotif } from '../context/NotifContext';
 import { useNavigate } from 'react-router-dom';
 
-const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Administrador' };
+const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Dirección' };
 
 export function Topbar() {
   const { user, logout } = useAuth();
@@ -15,6 +15,8 @@ export function Topbar() {
   const navigate = useNavigate();
   const [showNotif, setShowNotif] = useState(false);
   const notifRef = useRef(null);
+  const notifTriggerRef = useRef(null);
+  const notifPanelRef = useRef(null);
 
   const initials = user?.nombre?.split(' ').slice(0, 2).map(n => n[0]).join('') || 'U';
 
@@ -25,6 +27,26 @@ export function Topbar() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  useEffect(() => {
+    if (!showNotif) return undefined;
+
+    const firstFocusable = notifPanelRef.current?.querySelector(
+      'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    );
+    (firstFocusable || notifPanelRef.current)?.focus();
+
+    const handleKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowNotif(false);
+        notifTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [showNotif]);
+
   const cycleFontSize = (dir) => {
     const sizes = [100, 125, 150, 175, 200];
     const idx = sizes.indexOf(prefs.fontSize);
@@ -33,11 +55,18 @@ export function Topbar() {
   };
 
   const toggleContrast = () => {
-    const cycle = { normal: 'alto', alto: 'oscuro', oscuro: 'normal' };
-    update('contrast', cycle[prefs.contrast]);
+    const themes = ['normal', 'alto', 'oscuro', 'alto-amarillo', 'daltonismo'];
+    const currentIndex = themes.indexOf(prefs.contrast);
+    update('contrast', themes[(currentIndex + 1) % themes.length]);
   };
 
-  const contrastLabel = { normal: 'Contraste', alto: 'Alto', oscuro: 'Oscuro' };
+  const contrastLabel = {
+    normal: 'Contraste normal',
+    alto: 'Alto',
+    oscuro: 'Oscuro',
+    'alto-amarillo': 'Amarillo y negro',
+    daltonismo: 'Distinguir estados',
+  };
 
   return (
     <header className="topbar" role="banner">
@@ -70,7 +99,7 @@ export function Topbar() {
           className={`contrast-btn${prefs.contrast !== 'normal' ? ' active' : ''}`}
           onClick={toggleContrast}
           aria-pressed={prefs.contrast !== 'normal'}
-          aria-label={`Contraste: ${contrastLabel[prefs.contrast]}. Clic para cambiar`}
+          aria-label={`Contraste: ${contrastLabel[prefs.contrast] || 'Normal'}. Clic para cambiar`}
         >
           {prefs.contrast === 'oscuro' ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
           {contrastLabel[prefs.contrast]}
@@ -79,11 +108,13 @@ export function Topbar() {
         {/* Notificaciones */}
         <div className="notif-wrap" ref={notifRef}>
           <button
+            ref={notifTriggerRef}
             className="notif-btn"
             onClick={() => setShowNotif(v => !v)}
             aria-label={`Notificaciones${unread > 0 ? `, ${unread} sin leer` : ''}`}
             aria-expanded={showNotif}
-            aria-haspopup="true"
+            aria-haspopup="dialog"
+            aria-controls={showNotif ? 'notifications-panel' : undefined}
           >
             <Bell size={18} aria-hidden="true" />
             {unread > 0 && <span className="notif-badge" aria-hidden="true">{unread}</span>}
@@ -92,21 +123,30 @@ export function Topbar() {
           <AnimatePresence>
           {showNotif && (
             <motion.div
+              ref={notifPanelRef}
               className="notif-panel"
+              id="notifications-panel"
               role="dialog"
-              aria-label="Panel de notificaciones"
+              aria-labelledby="notifications-title"
+              tabIndex={-1}
               initial={{ opacity: 0, y: -8, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.97 }}
               transition={{ duration: 0.18 }}
             >
               <div className="notif-panel-header">
-                <span style={{ fontWeight: 700, fontSize: '0.9375rem' }}>Notificaciones</span>
+                <h2 id="notifications-title" style={{ fontWeight: 700, fontSize: '0.9375rem' }}>Notificaciones</h2>
                 {unread > 0 && (
                   <button
                     className="btn-ghost btn"
                     style={{ fontSize: '0.75rem', padding: '4px 8px' }}
-                    onClick={markAllRead}
+                    onClick={() => {
+                      markAllRead();
+                      requestAnimationFrame(() => {
+                        const firstNotification = notifPanelRef.current?.querySelector('.notif-item');
+                        (firstNotification || notifPanelRef.current)?.focus();
+                      });
+                    }}
                   >
                     <Check size={12} aria-hidden="true" /> Marcar todas leídas
                   </button>
@@ -118,21 +158,19 @@ export function Topbar() {
                 </p>
               ) : (
                 notifs.map(n => (
-                  <div
+                  <button
                     key={n.id}
+                    type="button"
                     className={`notif-item${!n.leida ? ' unread' : ''}`}
                     onClick={() => markRead(n.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={e => e.key === 'Enter' && markRead(n.id)}
                     aria-label={`${n.leida ? '' : 'Sin leer: '}${n.texto}`}
                   >
                     {!n.leida && <span className="notif-dot" aria-hidden="true" />}
                     <div style={{ flex: 1, paddingLeft: n.leida ? 18 : 0 }}>
                       <p style={{ fontSize: '0.8125rem', fontWeight: n.leida ? 400 : 600, color: 'var(--text)', lineHeight: 1.4 }}>{n.texto}</p>
                       <p style={{ fontSize: '0.7rem', color: 'var(--text-sec)', marginTop: 3 }}>{n.tiempo}</p>
-                    </div>
                   </div>
+                  </button>
                 ))
               )}
             </motion.div>

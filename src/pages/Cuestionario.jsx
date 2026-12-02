@@ -63,6 +63,7 @@ export default function Cuestionario() {
   const [showKeys, setShowKeys] = useState(false);
   const optionRefs = useRef([]);
   const headingRef = useRef(null);
+  const resultHeadingRef = useRef(null);
 
   // Anunciar tiempo cada minuto
   const lastAnnounced = useRef(tiempoTotal);
@@ -86,12 +87,45 @@ export default function Cuestionario() {
 
   const pregunta = preguntas[step];
   const selected = respuestas[pregunta?.id];
+  const score = preguntas.filter(p => respuestas[p.id] === p.correcta).length;
+  const pct = Math.round((score / preguntas.length) * 100);
+
+  useEffect(() => {
+    if (!submitted) return;
+    addNotif(`Cuestionario completado: obtuviste ${pct}% (${score}/${preguntas.length})`);
+    resultHeadingRef.current?.focus();
+  }, [submitted, addNotif, pct, score, preguntas.length]);
 
   const handleSelect = useCallback((letra, idx) => {
     setRespuestas(r => ({ ...r, [pregunta.id]: letra }));
     announce(`Opción ${letra} seleccionada`);
     optionRefs.current[idx]?.focus();
   }, [pregunta]);
+
+  const handleOptionKeyDown = (e, idx) => {
+    const lastIndex = pregunta.opciones.length - 1;
+    let nextIndex;
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        nextIndex = idx === lastIndex ? 0 : idx + 1;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        nextIndex = idx === 0 ? lastIndex : idx - 1;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = lastIndex;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    handleSelect(pregunta.opciones[nextIndex].l, nextIndex);
+  };
 
   const handleNext = useCallback(() => {
     if (!selected) return;
@@ -108,22 +142,21 @@ export default function Cuestionario() {
   useEffect(() => {
     const h = (e) => {
       if (submitted || paused) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const inOptions = target?.closest('[role="radiogroup"]');
+      if (target?.closest('button,input,textarea,select,[contenteditable="true"]') && !inOptions) return;
       const map = { a: 0, b: 1, c: 2, d: 3 };
       const idx = map[e.key.toLowerCase()];
       if (idx !== undefined && pregunta?.opciones[idx]) {
         handleSelect(pregunta.opciones[idx].l, idx);
       }
-      if (e.key === 'Enter' && selected) handleNext();
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [submitted, paused, pregunta, selected, handleSelect, handleNext]);
 
   if (submitted) {
-    const score = preguntas.filter(p => respuestas[p.id] === p.correcta).length;
-    const pct = Math.round((score / preguntas.length) * 100);
     const passed = pct >= 60;
-    addNotif(`Cuestionario completado: obtuviste ${pct}% (${score}/${preguntas.length})`);
     return (
       <AppLayout>
         <div style={{ maxWidth: 560, margin: '40px auto' }}>
@@ -135,7 +168,7 @@ export default function Cuestionario() {
               id="page-heading"
               tabIndex={-1}
               style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: 8 }}
-              ref={el => el?.focus()}
+              ref={resultHeadingRef}
             >
               {passed ? '¡Cuestionario aprobado!' : 'Sigue practicando'}
             </h1>
@@ -256,7 +289,9 @@ export default function Cuestionario() {
                       ref={el => optionRefs.current[idx] = el}
                       role="radio"
                       aria-checked={isSel}
+                      tabIndex={isSel || (!selected && idx === 0) ? 0 : -1}
                       onClick={() => handleSelect(op.l, idx)}
+                      onKeyDown={e => handleOptionKeyDown(e, idx)}
                       whileHover={{ scale: 1.01 }}
                       whileTap={{ scale: 0.98 }}
                       style={{
@@ -302,7 +337,6 @@ export default function Cuestionario() {
               {['A', 'B', 'C', 'D'].map(k => (
                 <span key={k}><kbd style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px', fontWeight: 700 }}>{k}</kbd> Opción {k}</span>
               ))}
-              <span><kbd style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px', fontWeight: 700 }}>Enter</kbd> Siguiente</span>
             </div>
           )}
         </div>

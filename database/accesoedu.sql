@@ -1,5 +1,7 @@
 -- AccesoEdu - Script SQL para MySQL/XAMPP
 -- Ejecutar en phpMyAdmin o mysql CLI
+-- LEGADO: no ejecutar en Supabase/PostgreSQL. Este archivo solo conserva el
+-- esquema histórico; la fuente de verdad son database/migrations/0001..0005.sql.
 
 CREATE DATABASE IF NOT EXISTS accesoedu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE accesoedu;

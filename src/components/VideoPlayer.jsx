@@ -17,11 +17,21 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [cc, setCc] = useState(autoSubtitles);
   const [showOverlay, setShowOverlay] = useState(true);
+  const [mediaError, setMediaError] = useState(false);
 
-  const toggle = useCallback(() => {
+  const toggle = useCallback(async () => {
     const v = videoRef.current;
     if (!v) return;
-    if (v.paused) { v.play(); setPlaying(true); setShowOverlay(false); }
+    if (v.paused) {
+      try {
+        await v.play();
+        setMediaError(false);
+        setShowOverlay(false);
+      } catch {
+        setPlaying(false);
+        setMediaError(true);
+      }
+    }
     else { v.pause(); setPlaying(false); }
   }, []);
 
@@ -34,8 +44,8 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
   // Atajos de teclado: Espacio, C, flechas
   useEffect(() => {
     const handler = (e) => {
-      const tag = document.activeElement?.tagName;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target?.closest('.video-wrap') || target.closest('button,[role="slider"],input,textarea,select')) return;
       if (e.code === 'Space') { e.preventDefault(); toggle(); }
       if (e.key === 'c' || e.key === 'C') setCc(v => !v);
       if (e.key === 'ArrowRight') seek(10);
@@ -52,12 +62,14 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
       setCurrentTime(v.currentTime);
       setProgress(v.duration ? (v.currentTime / v.duration) * 100 : 0);
     };
-    const onLoad = () => setDuration(v.duration);
+    const onLoad = () => { setDuration(v.duration); setMediaError(false); };
+    const onError = () => { setPlaying(false); setMediaError(true); };
     const onEnd = () => { setPlaying(false); setShowOverlay(true); };
     v.addEventListener('timeupdate', onTime);
     v.addEventListener('loadedmetadata', onLoad);
+    v.addEventListener('error', onError);
     v.addEventListener('ended', onEnd);
-    return () => { v.removeEventListener('timeupdate', onTime); v.removeEventListener('loadedmetadata', onLoad); v.removeEventListener('ended', onEnd); };
+    return () => { v.removeEventListener('timeupdate', onTime); v.removeEventListener('loadedmetadata', onLoad); v.removeEventListener('error', onError); v.removeEventListener('ended', onEnd); };
   }, []);
 
   // Sincronizar subtítulos
@@ -75,6 +87,38 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
     v.currentTime = pct * v.duration;
   };
 
+  const handleProgressKeyDown = (e) => {
+    const v = videoRef.current;
+    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+    let nextTime;
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+        nextTime = v.currentTime + 5;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        nextTime = v.currentTime - 5;
+        break;
+      case 'PageUp':
+        nextTime = v.currentTime + 10;
+        break;
+      case 'PageDown':
+        nextTime = v.currentTime - 10;
+        break;
+      case 'Home':
+        nextTime = 0;
+        break;
+      case 'End':
+        nextTime = v.duration;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    v.currentTime = Math.max(0, Math.min(v.duration, nextTime));
+  };
+
   return (
     <div
       className="video-wrap"
@@ -86,9 +130,10 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
         src={src}
         muted={muted}
         onClick={toggle}
+        tabIndex={0}
+        aria-keyshortcuts="Space C ArrowRight ArrowLeft"
         style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain', cursor: 'pointer' }}
         aria-label={title}
-        crossOrigin="anonymous"
       >
         {vttSrc && (
           <track
@@ -101,8 +146,14 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
         )}
       </video>
 
+      {mediaError && (
+        <div className="video-error" role="alert">
+          No se pudo cargar este video. Comprueba que el archivo exista y que el servidor permita reproducirlo.
+        </div>
+      )}
+
       {/* Overlay de play inicial */}
-      {showOverlay && (
+      {showOverlay && !mediaError && (
         <div className="video-overlay" onClick={toggle} aria-hidden="true">
           <div className="video-play-btn">
             <Play size={28} color="var(--purple)" style={{ marginLeft: 3 }} />
@@ -123,7 +174,7 @@ export function VideoPlayer({ src, vttSrc, title, autoSubtitles = false }) {
           aria-valuemax={100}
           aria-valuetext={`${fmt(currentTime)} de ${fmt(duration)}`}
           tabIndex={0}
-          onKeyDown={e => { if (e.key === 'ArrowRight') seek(5); if (e.key === 'ArrowLeft') seek(-5); }}
+          onKeyDown={handleProgressKeyDown}
         >
           <div style={{ width: `${progress}%`, height: '100%', background: '#fff', borderRadius: 2, transition: 'width 0.1s' }} />
         </div>
