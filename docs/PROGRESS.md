@@ -70,3 +70,10 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 ## Pendiente de prueba manual
 - Aislamiento real con dos tenants, SMTP, redirects de Auth e invitación del primer administrador.
 - La sintaxis/semántica PostgreSQL debe validarse en una instancia Supabase de prueba antes de usar producción.
+
+## Fase G — Estado
+- 15 pruebas unitarias/contrato pasan.
+- 5 pruebas Playwright con axe pasan.
+- Build de producción y preview pasan.
+- Docker no está disponible; las pruebas RLS reales en Supabase quedan pendientes de ejecución manual.
+- Quedan pendientes lectores de pantalla reales, SMTP, despliegue de Edge Functions y migraciones remotas.

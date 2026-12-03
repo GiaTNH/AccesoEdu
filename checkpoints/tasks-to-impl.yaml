@@ -37,3 +37,9 @@ tasks:
   - id: "F2"
     description: "Login responsive sin datos demostrativos"
     status: complete
+  - id: "G1"
+    description: "Suite Playwright y unitarias"
+    status: complete
+  - id: "G2"
+    description: "Informe de cierre y pendientes"
+    status: complete
