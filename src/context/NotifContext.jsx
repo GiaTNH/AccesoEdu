@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect } from 'rea
 import { supabase } from '../lib/supabase';
 import { isSupabaseEnabled } from '../lib/backendMode';
 import { useAuth } from './AuthContext';
+import { notificationService } from '../features/notificaciones/services/notificationService';
 
 /* oxlint-disable react(only-export-components) */
 const NotifContext = createContext(null);
@@ -23,15 +24,9 @@ export function NotifProvider({ children }) {
     if (!user || !isSupabaseEnabled()) return;
 
     const load = async () => {
-      const { data } = await supabase
-        .from('notificaciones')
-        .select('id, texto, leida, creado_en')
-        .eq('usuario_id', user.id)
-        .order('creado_en', { ascending: false })
-        .limit(20);
-
-      if (data) {
-        setNotifs(data.map(n => ({ ...n, tiempo: timeAgo(n.creado_en) })));
+      const result = await notificationService.list(user.id);
+      if (result.ok) {
+        setNotifs(result.data.map(n => ({ ...n, tiempo: timeAgo(n.creado_en) })));
       }
     };
 
@@ -55,21 +50,21 @@ export function NotifProvider({ children }) {
       setNotifs(prev => [{ id: Date.now(), texto, leida: false, tiempo: 'ahora' }, ...prev]);
       return;
     }
-    await supabase.from('notificaciones').insert({ usuario_id: user.id, texto });
+    await notificationService.add(user.id, texto);
     // La suscripción en tiempo real actualizará el estado
   }, [user]);
 
   const markRead = useCallback(async (id) => {
     setNotifs(prev => prev.map(n => n.id === id ? { ...n, leida: true } : n));
     if (isSupabaseEnabled()) {
-      await supabase.from('notificaciones').update({ leida: true }).eq('id', id);
+      await notificationService.markRead(id);
     }
   }, []);
 
   const markAllRead = useCallback(async () => {
     setNotifs(prev => prev.map(n => ({ ...n, leida: true })));
     if (isSupabaseEnabled() && user) {
-      await supabase.from('notificaciones').update({ leida: true }).eq('usuario_id', user.id).eq('leida', false);
+      await notificationService.markAllRead(user.id);
     }
   }, [user]);
 

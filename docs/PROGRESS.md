@@ -29,6 +29,13 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - Añadida migración `20261203_academic_model.sql`: periodos, asignaciones múltiples, inscripciones con estado, escalas de calificación, materiales YouTube/enlace, anuncios, eventos, auditoría y funciones transaccionales académicas.
 - Pendiente ejecutar la migración en Supabase y completar las pruebas RLS reales con usuarios de dos instituciones.
 
+## Fase B — Estado
+- Añadida capa Facade por cursos, matrículas, contenidos, actividades, calificaciones, notificaciones y reportes.
+- Añadido hook reutilizable de carga con estados accesibles de carga, vacío y error.
+- Progreso sustituido por lectura y escritura en `progreso_lecciones` e `inscripciones`.
+- Eliminados `COURSES`, `DEMO`, cifras administrativas manuales y nombres académicos simulados de las páginas.
+- Dashboard, Mis cursos, Lección y Cuestionario consultan datos reales o muestran estados útiles cuando no existen datos.
+
 ## Verificado
 - `npm test`: 7 pruebas pasan.
 - `npm run build`: pasa.

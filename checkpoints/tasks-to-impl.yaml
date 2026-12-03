@@ -1,0 +1,12 @@
+batch: "Fase B"
+status: complete
+tasks:
+  - id: "B1"
+    description: "Servicios Facade y hooks"
+    status: complete
+  - id: "B2"
+    description: "Datos reales sin mock"
+    status: complete
+  - id: "B3"
+    description: "Progreso real"
+    status: complete

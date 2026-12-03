@@ -3,6 +3,10 @@ import { Upload, Image, Video, Headphones, CheckCircle, AlertCircle, X, Send, Ey
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useNotif } from '../context/NotifContext';
+import { useAuth } from '../context/AuthContext';
+import { useRetainedState } from '../context/PageDraftContext';
+import { courseService } from '../features/courses/services/courseService';
+import { useFeatureData } from '../shared/hooks/useFeatureData';
 
 const REQ_LABELS = {
   imagen: ['Texto alternativo'],
@@ -96,16 +100,15 @@ function detectType(name) {
   return 'video';
 }
 
-const DEMO = [
-  { id: 1, nombre: 'clase_ecuaciones.mp4', tipo: 'video', tamano: '45.2 MB', meta: { 'Subtítulos (URL .vtt)': '/media/leccion1.vtt', Transcripción: '' } },
-  { id: 2, nombre: 'diagrama_algebra.png',  tipo: 'imagen', tamano: '1.8 MB',  meta: { 'Texto alternativo': 'Diagrama de ecuación lineal en el plano cartesiano.' } },
-  { id: 3, nombre: 'explicacion_audio.mp3', tipo: 'audio',  tamano: '8.4 MB',  meta: { Transcripción: '' } },
-];
-
 export default function DocenteContenidos() {
-  const [files, setFiles] = useState(DEMO);
+  const { user } = useAuth();
+  const [files, setFiles] = useRetainedState(`docente:${user?.id}:files`, []);
+  const { data: courses, loading: coursesLoading, error: coursesError } = useFeatureData(
+    () => courseService.list(),
+    [user?.id],
+  );
   const [dragging, setDragging] = useState(false);
-  const [published, setPublished] = useState(false);
+  const [published, setPublished] = useRetainedState(`docente:${user?.id}:published`, false);
   const inputRef = useRef(null);
   const { add: addNotif } = useNotif();
 
@@ -124,7 +127,7 @@ export default function DocenteContenidos() {
     }));
     setFiles(p => [...p, ...news]);
     announce(`${news.length} archivo(s) agregado(s)`);
-  }, []);
+  }, [setFiles]);
 
   const handleDrop = (e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); };
   const handleUpdate = (id, field, val) => setFiles(p => p.map(f => f.id === id ? { ...f, meta: { ...f.meta, [field]: val } } : f));
@@ -169,6 +172,23 @@ export default function DocenteContenidos() {
             </button>
           </div>
         </div>
+
+        {coursesLoading && <div className="card" role="status" aria-live="polite" style={{ marginBottom: 20 }}>Cargando cursos asignados…</div>}
+        {coursesError && <div className="alert alert-error" role="alert" style={{ marginBottom: 20 }}>{coursesError}</div>}
+        {!coursesLoading && !coursesError && courses.length === 0 && (
+          <div className="empty-state" style={{ marginBottom: 20 }}>
+            <p style={{ fontWeight: 700 }}>No tienes cursos asignados</p>
+            <p style={{ color: 'var(--text-sec)' }}>El administrador debe asignarte un curso antes de gestionar contenidos.</p>
+          </div>
+        )}
+        {!coursesLoading && !coursesError && courses.length > 0 && (
+          <label className="form-group" style={{ display: 'block', marginBottom: 20 }}>
+            <span className="form-label">Curso</span>
+            <select className="form-input" aria-label="Seleccionar curso">
+              {courses.map(course => <option key={course.id} value={course.id}>{course.titulo}</option>)}
+            </select>
+          </label>
+        )}
 
         {published && (
           <div role="alert" className="alert alert-success" style={{ marginBottom: 20 }}>
