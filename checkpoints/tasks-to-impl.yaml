@@ -31,3 +31,9 @@ tasks:
   - id: "E2"
     description: "Guion lector de pantalla"
     status: complete
+  - id: "F1"
+    description: "Pantalla de carga inicial"
+    status: complete
+  - id: "F2"
+    description: "Login responsive sin datos demostrativos"
+    status: complete

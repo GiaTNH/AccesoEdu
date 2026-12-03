@@ -54,6 +54,12 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - El perfil de ceguera desactiva voz propia, simplifica animaciones y desactiva reproducción automática.
 - Añadido guion manual `PRUEBAS_LECTOR_PANTALLA.md` para NVDA, VoiceOver y TalkBack.
 
+## Fase F — Estado
+- Añadida pantalla de carga inicial con duración cercana a 2.2 segundos, botón Saltar y omisión por sesión.
+- La carga se omite con `prefers-reduced-motion`.
+- Login conserva diseño dividido, enlaces visibles y control de mostrar/ocultar contraseña.
+- Eliminadas cifras demostrativas visibles del formulario de acceso.
+
 ## Verificado
 - `npm test`: 7 pruebas pasan.
 - `npm run build`: pasa.

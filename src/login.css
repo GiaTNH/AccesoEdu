@@ -38,7 +38,6 @@
 }
 
 html { font-size: calc(var(--base-fs) * var(--scale)); }
-
 body {
   font-family: var(--user-font-family, 'Plus Jakarta Sans', sans-serif);
   background: var(--bg);
@@ -249,6 +248,29 @@ body {
 .login-demo-hint {
   font-size: 0.72rem; color: var(--text-sec); text-align: center;
 }
+
+.auth-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #3B1F6E;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.login-auth-links {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  text-align: center;
+  font-size: 0.875rem;
+}
+.login-auth-links p { color: var(--text-sec); }
+.login-auth-links .auth-invitation-note { font-size: 0.8rem; }
+.form-hint { color: var(--text-sec); font-size: 0.875rem; }
+.login-root .alert-error { color: #991B1B; }
+.login-root .alert-success { color: #047857; }
 
 .spinner-sm {
   width: 16px; height: 16px;

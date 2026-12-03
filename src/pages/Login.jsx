@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, BookOpen, Accessibility, Users, Award, Zap, ArrowRight } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, BookOpen, Accessibility, Users, Award, ArrowRight, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
+import { getAuthRedirect } from '../lib/authFlow';
 
 const BENEFITS = [
-  { icon: Accessibility, text: 'Herramientas de accesibilidad configurables' },
-  { icon: Users,         text: 'Espacios para distintas instituciones' },
-  { icon: Award,         text: 'Opciones para adaptar texto, contraste y movimiento' },
-  { icon: Zap,           text: 'Adaptable a tus necesidades' },
+  { icon: Users, text: 'Aprende a tu ritmo' },
+  { icon: Accessibility, text: 'Accesible para todos' },
+  { icon: Award, text: 'Tu institución, tu espacio' },
 ];
 
 export default function Login() {
@@ -16,9 +17,20 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError]     = useState('');
+  const [recoveryMessage, setRecoveryMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const { login }  = useAuth();
   const navigate   = useNavigate();
+  const [searchParams] = useSearchParams();
+  const recovering = searchParams.get('modo') === 'recuperar';
+
+  const clearLoginFields = () => {
+    setEmail('');
+    setPassword('');
+    setShowPass(false);
+    setError('');
+    setRecoveryMessage('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,15 +38,42 @@ export default function Login() {
     setLoading(true);
     const result = await login(email, password);
     setLoading(false);
-    if (result.ok) navigate('/dashboard');
+    if (result.ok) {
+      setEmail('');
+      setPassword('');
+      setShowPass(false);
+      navigate('/dashboard');
+    }
     else setError(result.error);
+  };
+
+  const handleRecovery = async (event) => {
+    event.preventDefault();
+    setError('');
+    setRecoveryMessage('');
+    if (!supabase) {
+      setError('El servicio de autenticación no está configurado.');
+      return;
+    }
+
+    setLoading(true);
+    const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: getAuthRedirect('/establecer-contrasena'),
+    });
+    setLoading(false);
+
+    if (recoveryError) {
+      setError('No pudimos procesar la solicitud ahora. Revisa el correo e inténtalo nuevamente.');
+      return;
+    }
+    setRecoveryMessage('Si el correo corresponde a una cuenta, recibirás instrucciones para restablecer tu contraseña.');
   };
 
   return (
     <>
       <a href="#login-form" className="skip-link">Saltar al formulario de inicio de sesión</a>
 
-      <div className="login-root">
+      <main className="login-root">
         {/* ── Panel izquierdo ── */}
         <motion.div
           className="login-left"
@@ -83,15 +122,6 @@ export default function Login() {
             ))}
           </ul>
 
-          {/* Estadísticas */}
-          <div className="login-stats" aria-label="Estadísticas de la plataforma">
-            {[['500+', 'Estudiantes'], ['50+', 'Cursos'], ['5+', 'Ajustes de accesibilidad']].map(([val, lbl]) => (
-              <div key={lbl} className="login-stat">
-                <span className="login-stat-val">{val}</span>
-                <span className="login-stat-lbl">{lbl}</span>
-              </div>
-            ))}
-          </div>
         </motion.div>
 
         {/* ── Panel derecho ── */}
@@ -105,8 +135,8 @@ export default function Login() {
             transition={{ duration: 0.55, delay: 0.15 }}
           >
             <div className="login-card-header">
-              <h2>Iniciar sesión</h2>
-              <p>Ingresa a tu cuenta institucional</p>
+              <h2>{recovering ? 'Recuperar contraseña' : 'Iniciar sesión'}</h2>
+              <p>{recovering ? 'Te enviaremos instrucciones si el correo corresponde a una cuenta.' : 'Ingresa a tu cuenta institucional'}</p>
             </div>
 
             {error && (
@@ -121,14 +151,43 @@ export default function Login() {
               </motion.div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate>
+            {recoveryMessage && <p role="status" aria-live="polite" className="alert alert-success">{recoveryMessage}</p>}
+
+            {recovering ? (
+              <>
+                <form onSubmit={handleRecovery} autoComplete="off">
+                  <div className="form-group">
+                    <label htmlFor="email" className="form-label">Correo electrónico</label>
+                    <input
+                      id="email"
+                      name="recovery-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      placeholder="tu@institucion.edu"
+                      autoComplete="off"
+                      className="form-input"
+                    />
+                  </div>
+                  <motion.button type="submit" className="btn btn-primary login-submit-btn" disabled={loading}>
+                    {loading ? 'Enviando…' : 'Enviar instrucciones'}
+                  </motion.button>
+                </form>
+                <p style={{ marginTop: 18 }}>
+                  <Link className="auth-link" to="/login" onClick={clearLoginFields}><ArrowLeft size={14} aria-hidden="true" /> Volver al inicio de sesión</Link>
+                </p>
+              </>
+            ) : (
+            <form onSubmit={handleSubmit} noValidate autoComplete="off">
               <div className="form-group">
                 <label htmlFor="email" className="form-label">Correo electrónico</label>
                 <input
                   id="email" type="email" required
+                  name="accesoedu-account"
                   value={email} onChange={e => setEmail(e.target.value)}
                   placeholder="tu@institucion.edu"
-                  autoComplete="email"
+                  autoComplete="off"
                   className="form-input"
                   aria-required="true"
                 />
@@ -139,11 +198,12 @@ export default function Login() {
                 <div style={{ position: 'relative' }}>
                   <input
                     id="password"
+                    name="accesoedu-secret"
                     type={showPass ? 'text' : 'password'}
                     required
                     value={password} onChange={e => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     className="form-input"
                     style={{ paddingRight: 48 }}
                     aria-required="true"
@@ -178,10 +238,18 @@ export default function Login() {
                 )}
               </motion.button>
             </form>
+            )}
 
+            {!recovering && (
+              <div className="login-auth-links">
+                <Link className="auth-link" to="/login?modo=recuperar" onClick={clearLoginFields}>¿Olvidaste tu contraseña?</Link>
+                <p>¿Tu institución aún no usa AccesoEdu? <Link className="auth-link" to="/registro">Registrar mi institución</Link></p>
+                <p className="auth-invitation-note">Los estudiantes y docentes reciben una invitación de su institución.</p>
+              </div>
+            )}
           </motion.div>
         </div>
-      </div>
+      </main>
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </>

@@ -440,6 +440,49 @@ body.reading-ruler::after {
 body.distraction-free .main-content::before { display: none; }
 body.distraction-free .main-content { max-width: 100%; }
 
+.initial-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(139,92,246,0.22), transparent 32%),
+    radial-gradient(circle at 80% 70%, rgba(13,148,136,0.16), transparent 34%),
+    linear-gradient(145deg, #FAF8FF, #F2EEFF);
+  animation: splash-aurora 2.2s ease-in-out both;
+}
+.initial-splash-logo {
+  width: min(240px, 68vw);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 18px 60px rgba(108,63,197,0.22);
+  animation: splash-logo 1.8s ease-in-out both;
+}
+.initial-splash-logo img { display: block; width: 100%; height: auto; }
+.initial-splash-skip {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  min-height: 44px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+@keyframes splash-logo {
+  0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+  35%, 100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes splash-aurora {
+  0%, 100% { filter: saturate(1); }
+  50% { filter: saturate(1.08); }
+}
+
 .command-backdrop {
   position: fixed; inset: 0; z-index: 600;
   background: rgba(15, 10, 28, 0.58);

@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AccessibilityProvider, useAccessibility } from './context/AccessibilityContext';
@@ -84,11 +84,53 @@ function AppContent() {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(() => (
+    sessionStorage.getItem('accesoedu_splash_shown') !== '1'
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ));
+  const splashTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (!showSplash) return undefined;
+    sessionStorage.setItem('accesoedu_splash_shown', '1');
+    const skipSplash = () => {
+      setShowSplash(false);
+    };
+    splashTimerRef.current = window.setTimeout(skipSplash, 2200);
+    window.addEventListener('keydown', skipSplash, { once: true });
+    return () => {
+      window.clearTimeout(splashTimerRef.current);
+      window.removeEventListener('keydown', skipSplash);
+    };
+  }, [showSplash]);
+
+  useEffect(() => {
+    if (!showSplash) {
+      const emailInput = document.getElementById('email');
+      if (emailInput) requestAnimationFrame(() => emailInput.focus());
+    }
+  }, [showSplash]);
+
   return (
-    <AuthProvider>
-      <AccessibilityProvider>
-        <AppContent />
-      </AccessibilityProvider>
-    </AuthProvider>
+    <>
+      {showSplash && (
+        <div className="initial-splash" role="presentation">
+          <div className="initial-splash-logo">
+            <img src="/logo.png" alt="" />
+          </div>
+          <button type="button" className="initial-splash-skip" onClick={() => setShowSplash(false)}>
+            Saltar
+          </button>
+        </div>
+      )}
+      <div role="status" aria-live="polite" className={showSplash ? 'sr-only' : 'sr-only'}>
+        {showSplash ? 'Cargando AccesoEdu' : ''}
+      </div>
+      <AuthProvider>
+        <AccessibilityProvider>
+          <AppContent />
+        </AccessibilityProvider>
+      </AuthProvider>
+    </>
   );
 }
