@@ -49,6 +49,11 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - Añadido buscador superior que abre acciones disponibles según el rol.
 - Cambios de ruta anuncian el título y mantienen el foco en el encabezado.
 
+## Fase E — Estado
+- Añadidos perfiles rápidos de baja visión, ceguera/lector de pantalla y dislexia.
+- El perfil de ceguera desactiva voz propia, simplifica animaciones y desactiva reproducción automática.
+- Añadido guion manual `PRUEBAS_LECTOR_PANTALLA.md` para NVDA, VoiceOver y TalkBack.
+
 ## Verificado
 - `npm test`: 7 pruebas pasan.
 - `npm run build`: pasa.

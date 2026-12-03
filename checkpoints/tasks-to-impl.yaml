@@ -25,3 +25,9 @@ tasks:
   - id: "D2"
     description: "Paleta Ctrl+K"
     status: complete
+  - id: "E1"
+    description: "Perfiles rápidos adaptados"
+    status: complete
+  - id: "E2"
+    description: "Guion lector de pantalla"
+    status: complete

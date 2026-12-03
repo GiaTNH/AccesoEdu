@@ -25,6 +25,21 @@ const FONT_FAMILY_LABELS = {
 
 const PRESETS = [
   {
+    key: 'baja-vision',
+    label: 'Baja visión',
+    values: { fontSize: 175, contrast: 'alto', lineHeight: 1.8, letterSpacing: 0.04, wordSpacing: 0.08, cursorLarge: true, highlightLinks: true, readingRuler: true },
+  },
+  {
+    key: 'ceguera',
+    label: 'Ceguera / lector de pantalla',
+    values: { fontSize: 100, contrast: 'normal', reduceMotion: true, voiceGuide: false, autoplay: false, distractionFree: true, cursorLarge: false, readingRuler: false, highlightLinks: true, subtitles: true },
+  },
+  {
+    key: 'dislexia',
+    label: 'Dislexia',
+    values: { fontSize: 125, fontFamily: 'verdana', lineHeight: 1.9, letterSpacing: 0.06, wordSpacing: 0.12, paragraphSpacing: 2.5, lineWidth: 60 },
+  },
+  {
     key: 'visual',
     label: 'Visual',
     values: { fontSize: 150, contrast: 'alto', lineHeight: 1.8, letterSpacing: 0.08, wordSpacing: 0.12, cursorLarge: true, highlightLinks: true },
