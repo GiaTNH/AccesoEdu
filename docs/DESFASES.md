@@ -9,3 +9,7 @@ Las funciones son transaccionales, usan `SECURITY DEFINER` con `search_path = ''
 ## Sistema legado
 
 `database/accesoedu.sql` es un esquema MySQL/XAMPP heredado y no es fuente de verdad. Mantenerlo como referencia de migración puede confundir; debe marcarse explícitamente como legado y no ejecutarse en Supabase.
+
+## Modelo académico por rol
+
+El administrador, no el docente, crea y administra los cursos del catálogo de su institución. Los docentes reciben asignaciones de uno o varios cursos mediante `curso_docentes`; los estudiantes ven únicamente cursos publicados en los que tienen una inscripción activa.
