@@ -36,6 +36,13 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - Eliminados `COURSES`, `DEMO`, cifras administrativas manuales y nombres académicos simulados de las páginas.
 - Dashboard, Mis cursos, Lección y Cuestionario consultan datos reales o muestran estados útiles cuando no existen datos.
 
+## Fase C — Estado parcial
+- Añadidas rutas y pantallas de tareas, calificaciones, calendario, notificaciones y ayuda.
+- Añadido menú distinto por rol con iconos propios.
+- El administrador dispone de creación inicial de cursos en Mis cursos mediante `sp_crear_curso`.
+- El docente dispone de validación y vista previa de enlaces de YouTube con `youtube-nocookie.com`.
+- Faltan completar asistentes CSV, carga Storage, libro completo y flujos docentes/administrativos avanzados; continúan documentados para siguientes iteraciones.
+
 ## Verificado
 - `npm test`: 7 pruebas pasan.
 - `npm run build`: pasa.

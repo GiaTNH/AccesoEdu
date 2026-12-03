@@ -8,13 +8,20 @@ import { useNavigate } from 'react-router-dom';
 import { useRetainedState } from '../context/PageDraftContext';
 import { courseService } from '../features/courses/services/courseService';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
+import { useState } from 'react';
+import { announce } from '../components/AppLayout';
 
 export default function MisCursos() {
   const { user } = useAuth();
   const { getProgress } = useProgress();
   const navigate = useNavigate();
   const [search, setSearch] = useRetainedState(`cursos:${user?.id}:search`, '');
-  const { data: courses, loading, error } = useFeatureData(
+  const [showCreate, setShowCreate] = useState(false);
+  const [courseTitle, setCourseTitle] = useState('');
+  const [courseDescription, setCourseDescription] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
+  const { data: courses, loading, error, reload } = useFeatureData(
     () => courseService.list(),
     [user?.id],
   );
@@ -31,6 +38,31 @@ export default function MisCursos() {
     || course.descripcion?.toLowerCase().includes(term)
   );
 
+  const handleCreateCourse = async event => {
+    event.preventDefault();
+    setActionError('');
+    setActionMessage('');
+    if (!courseTitle.trim()) {
+      setActionError('El título del curso es obligatorio.');
+      return;
+    }
+    const result = await courseService.create({
+      title: courseTitle.trim(),
+      description: courseDescription.trim(),
+    });
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    const message = 'Curso creado en borrador.';
+    setActionMessage(message);
+    announce(message);
+    setCourseTitle('');
+    setCourseDescription('');
+    setShowCreate(false);
+    await reload();
+  };
+
   return (
     <AppLayout>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginBottom: 28 }}>
@@ -42,7 +74,13 @@ export default function MisCursos() {
             {loading ? 'Cargando cursos…' : `${filtered.length} curso(s) disponible(s)`}
           </p>
         </div>
-        <div style={{ position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {user?.rol === 'admin' && (
+            <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
+              Nuevo curso
+            </button>
+          )}
+          <div style={{ position: 'relative' }}>
           <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-sec)', pointerEvents: 'none' }} />
           <input
             type="search"
@@ -53,8 +91,31 @@ export default function MisCursos() {
             style={{ paddingLeft: 38, width: 220 }}
             aria-label="Buscar cursos"
           />
+          </div>
         </div>
       </div>
+
+      {showCreate && (
+        <section className="card" role="dialog" aria-modal="true" aria-labelledby="new-course-title" style={{ maxWidth: 620, marginBottom: 24 }}>
+          <h2 id="new-course-title" style={{ fontWeight: 800, marginBottom: 14 }}>Nuevo curso</h2>
+          {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
+          {actionMessage && <div className="alert alert-success" role="status">{actionMessage}</div>}
+          <form onSubmit={handleCreateCourse}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="course-title">Título del curso</label>
+              <input id="course-title" className="form-input" value={courseTitle} onChange={event => setCourseTitle(event.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="course-description">Descripción</label>
+              <textarea id="course-description" className="form-input" rows={4} value={courseDescription} onChange={event => setCourseDescription(event.target.value)} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>Cancelar</button>
+              <button type="submit" className="btn btn-primary">Crear curso</button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {loading && <div className="card" role="status" aria-live="polite">Cargando cursos…</div>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}

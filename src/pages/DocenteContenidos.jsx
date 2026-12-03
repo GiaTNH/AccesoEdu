@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRetainedState } from '../context/PageDraftContext';
 import { courseService } from '../features/courses/services/courseService';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
+import { extractYouTubeId, youtubeEmbedUrl } from '../shared/lib/youtube';
 
 const REQ_LABELS = {
   imagen: ['Texto alternativo'],
@@ -107,6 +108,10 @@ export default function DocenteContenidos() {
     () => courseService.list(),
     [user?.id],
   );
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [youtubeTitle, setYoutubeTitle] = useState('');
+  const [youtubeTranscript, setYoutubeTranscript] = useState('');
+  const youtubeId = extractYouTubeId(youtubeUrl);
   const [dragging, setDragging] = useState(false);
   const [published, setPublished] = useRetainedState(`docente:${user?.id}:published`, false);
   const inputRef = useRef(null);
@@ -134,6 +139,10 @@ export default function DocenteContenidos() {
   const handleRemove = (id) => { setFiles(p => p.filter(f => f.id !== id)); announce('Archivo eliminado'); };
 
   const handlePublish = () => {
+    if (youtubeUrl && (!youtubeId || !youtubeTitle.trim() || !youtubeTranscript.trim())) {
+      announce('No se puede publicar: completa el enlace válido, título y transcripción del video.');
+      return;
+    }
     if (!allReady) return;
     setPublished(true);
     addNotif('Contenido publicado exitosamente. Los estudiantes ya pueden acceder.');
@@ -182,12 +191,43 @@ export default function DocenteContenidos() {
           </div>
         )}
         {!coursesLoading && !coursesError && courses.length > 0 && (
-          <label className="form-group" style={{ display: 'block', marginBottom: 20 }}>
-            <span className="form-label">Curso</span>
-            <select className="form-input" aria-label="Seleccionar curso">
-              {courses.map(course => <option key={course.id} value={course.id}>{course.titulo}</option>)}
-            </select>
-          </label>
+          <>
+            <label className="form-group" style={{ display: 'block', marginBottom: 20 }}>
+              <span className="form-label">Curso</span>
+              <select className="form-input" aria-label="Seleccionar curso">
+                {courses.map(course => <option key={course.id} value={course.id}>{course.titulo}</option>)}
+              </select>
+            </label>
+            <section className="card" aria-labelledby="youtube-title" style={{ marginBottom: 20 }}>
+              <h2 id="youtube-title" style={{ fontWeight: 800, marginBottom: 14 }}>Enlace de YouTube</h2>
+              <div className="form-group">
+                <label className="form-label" htmlFor="youtube-url">Pegar enlace de YouTube</label>
+                <input id="youtube-url" className="form-input" value={youtubeUrl} onChange={event => setYoutubeUrl(event.target.value)} placeholder="https://youtube.com/watch?v=…" />
+                {youtubeUrl && !youtubeId && <p className="alert alert-error" role="alert">El enlace no corresponde a un formato válido de YouTube.</p>}
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="youtube-title-value">Título descriptivo</label>
+                <input id="youtube-title-value" className="form-input" value={youtubeTitle} onChange={event => setYoutubeTitle(event.target.value)} />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="youtube-transcript">Transcripción o resumen textual obligatorio</label>
+                <textarea id="youtube-transcript" className="form-input" rows={4} value={youtubeTranscript} onChange={event => setYoutubeTranscript(event.target.value)} />
+              </div>
+              {youtubeId && youtubeTitle.trim() && (
+                <div>
+                  <p style={{ fontWeight: 700, marginBottom: 8 }}>Vista previa</p>
+                  <iframe
+                    src={youtubeEmbedUrl(youtubeUrl)}
+                    title={youtubeTitle}
+                    allowFullScreen
+                    style={{ width: '100%', maxWidth: 720, aspectRatio: '16 / 9', border: 0, borderRadius: 12 }}
+                  />
+                  {youtubeTranscript.trim() && <p style={{ marginTop: 10, color: 'var(--text-sec)' }}>{youtubeTranscript}</p>}
+                  <a href={youtubeUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={{ marginTop: 10 }}>Abrir en YouTube</a>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
         {published && (

@@ -1,5 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { BookOpen, LayoutDashboard, User, Upload, Shield, LogOut, GraduationCap, Menu, X } from 'lucide-react';
+import {
+  BookOpen, LayoutDashboard, User, Upload, Shield, LogOut, GraduationCap,
+  Menu, X, ClipboardCheck, Award, CalendarDays, Bell, CircleHelp, Users,
+  UserPlus, Building2, FileBarChart, CreditCard, Activity, LifeBuoy,
+} from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +12,11 @@ const NAV = {
   estudiante: [
     { icon: LayoutDashboard, label: 'Panel',         path: '/dashboard' },
     { icon: BookOpen,        label: 'Mis Cursos',    path: '/cursos' },
+    { icon: ClipboardCheck,  label: 'Tareas',        path: '/tareas' },
+    { icon: Award,           label: 'Calificaciones', path: '/calificaciones' },
+    { icon: CalendarDays,    label: 'Calendario',    path: '/calendario' },
+    { icon: Bell,            label: 'Notificaciones', path: '/notificaciones' },
+    { icon: CircleHelp,      label: 'Ayuda',         path: '/ayuda' },
     { icon: User,            label: 'Accesibilidad', path: '/accesibilidad' },
     { icon: User,            label: 'Mi Perfil',     path: '/perfil' },
   ],
@@ -15,6 +24,11 @@ const NAV = {
     { icon: LayoutDashboard, label: 'Panel',          path: '/dashboard' },
     { icon: Upload,          label: 'Mis Contenidos', path: '/docente/contenidos' },
     { icon: GraduationCap,   label: 'Mis Cursos',     path: '/cursos' },
+    { icon: ClipboardCheck,  label: 'Tareas y evaluaciones', path: '/tareas' },
+    { icon: ClipboardCheck,  label: 'Por calificar', path: '/calificaciones' },
+    { icon: Award,           label: 'Libro de calificaciones', path: '/calificaciones' },
+    { icon: Bell,            label: 'Notificaciones', path: '/notificaciones' },
+    { icon: CircleHelp,      label: 'Ayuda', path: '/ayuda' },
     { icon: User,            label: 'Accesibilidad',  path: '/accesibilidad' },
     { icon: User,            label: 'Mi Perfil',      path: '/perfil' },
   ],
@@ -22,6 +36,14 @@ const NAV = {
     { icon: LayoutDashboard, label: 'Panel',          path: '/dashboard' },
     { icon: Shield,          label: 'Administración', path: '/admin' },
     { icon: BookOpen,        label: 'Cursos',         path: '/cursos' },
+    { icon: UserPlus,        label: 'Asignaciones y matrículas', path: '/cursos' },
+    { icon: Users,           label: 'Usuarios', path: '/admin' },
+    { icon: FileBarChart,    label: 'Reportes', path: '/dashboard' },
+    { icon: CreditCard,      label: 'Suscripción', path: '/admin' },
+    { icon: Building2,       label: 'Institución', path: '/perfil' },
+    { icon: Activity,        label: 'Actividad', path: '/admin' },
+    { icon: LifeBuoy,        label: 'Soporte', path: '/ayuda' },
+    { icon: Bell,            label: 'Notificaciones', path: '/notificaciones' },
     { icon: User,            label: 'Accesibilidad',  path: '/accesibilidad' },
     { icon: User,            label: 'Mi Perfil',      path: '/perfil' },
   ],
@@ -33,15 +55,14 @@ function SidebarContent({ items, location, user, handleNav, logout }) {
       <motion.button
         className="sidebar-logo"
         onClick={() => handleNav('/dashboard')}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, padding: 0 }}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', width: '100%', marginBottom: 12, padding: 0 }}
         aria-label="AccesoEdu — ir al panel principal"
         whileHover={{ scale: 1.03 }}
         whileTap={{ scale: 0.97 }}
       >
-        <div className="sidebar-logo-icon" aria-hidden="true">
-          <BookOpen size={20} />
-        </div>
-        <span className="sidebar-logo-text">AccesoEdu</span>
+        <span className="sidebar-logo-image" aria-hidden="true">
+          <img src="/logo.png" alt="" />
+        </span>
       </motion.button>
 
       <p className="sidebar-institution" title={user?.institucion}>{user?.institucion}</p>

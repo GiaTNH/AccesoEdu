@@ -10,3 +10,12 @@ tasks:
   - id: "B3"
     description: "Progreso real"
     status: complete
+  - id: "C1"
+    description: "Pantallas y datos por rol"
+    status: partial
+  - id: "C2"
+    description: "Nuevo curso administrativo"
+    status: partial
+  - id: "C3"
+    description: "Vista previa YouTube accesible"
+    status: partial
