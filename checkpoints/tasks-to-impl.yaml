@@ -19,3 +19,9 @@ tasks:
   - id: "C3"
     description: "Vista previa YouTube accesible"
     status: partial
+  - id: "D1"
+    description: "Menú por rol"
+    status: complete
+  - id: "D2"
+    description: "Paleta Ctrl+K"
+    status: complete

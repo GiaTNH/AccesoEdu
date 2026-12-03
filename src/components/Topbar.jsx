@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from '../context/AccessibilityContext';
 import { useNotif } from '../context/NotifContext';
 import { useNavigate } from 'react-router-dom';
+import { CommandPalette } from './CommandPalette';
 
 const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Dirección' };
 
@@ -14,6 +15,7 @@ export function Topbar() {
   const { notifs, unread, markRead, markAllRead } = useNotif();
   const navigate = useNavigate();
   const [showNotif, setShowNotif] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
   const notifRef = useRef(null);
   const notifTriggerRef = useRef(null);
   const notifPanelRef = useRef(null);
@@ -47,6 +49,17 @@ export function Topbar() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [showNotif]);
 
+  useEffect(() => {
+    const openPalette = event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShowPalette(true);
+      }
+    };
+    window.addEventListener('keydown', openPalette);
+    return () => window.removeEventListener('keydown', openPalette);
+  }, []);
+
   const cycleFontSize = (dir) => {
     const sizes = [100, 125, 150, 175, 200];
     const idx = sizes.indexOf(prefs.fontSize);
@@ -69,14 +82,19 @@ export function Topbar() {
   };
 
   return (
+    <>
     <header className="topbar" role="banner">
       <div className="topbar-search">
         <Search size={16} className="topbar-search-icon" aria-hidden="true" />
         <input
-          type="search"
-          placeholder="Buscar cursos, lecciones…"
+          type="text"
+          placeholder="Buscar acciones…"
+          readOnly
           aria-label="Buscar en la plataforma"
+          onClick={() => setShowPalette(true)}
+          onFocus={() => setShowPalette(true)}
         />
+        <span className="topbar-search-shortcut" aria-hidden="true">Ctrl+K</span>
       </div>
 
       <div className="topbar-right">
@@ -193,5 +211,7 @@ export function Topbar() {
         </button>
       </div>
     </header>
+    <CommandPalette open={showPalette} onClose={() => setShowPalette(false)} />
+    </>
   );
 }

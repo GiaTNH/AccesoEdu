@@ -43,6 +43,12 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - El docente dispone de validación y vista previa de enlaces de YouTube con `youtube-nocookie.com`.
 - Faltan completar asistentes CSV, carga Storage, libro completo y flujos docentes/administrativos avanzados; continúan documentados para siguientes iteraciones.
 
+## Fase D — Estado
+- Menús por rol ampliados con etiquetas e iconos distintos.
+- Añadida paleta de comandos accesible con Ctrl+K / Cmd+K.
+- Añadido buscador superior que abre acciones disponibles según el rol.
+- Cambios de ruta anuncian el título y mantienen el foco en el encabezado.
+
 ## Verificado
 - `npm test`: 7 pruebas pasan.
 - `npm run build`: pasa.

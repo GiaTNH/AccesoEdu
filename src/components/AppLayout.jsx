@@ -2,15 +2,30 @@ import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 
 /* oxlint-disable react(only-export-components) */
 export function AppLayout({ children }) {
   const location = useLocation();
 
   useEffect(() => {
+    const titles = {
+      '/dashboard': 'Panel',
+      '/cursos': 'Cursos',
+      '/calificaciones': 'Calificaciones',
+      '/tareas': 'Tareas',
+      '/calendario': 'Calendario',
+      '/notificaciones': 'Notificaciones',
+      '/ayuda': 'Ayuda',
+      '/accesibilidad': 'Accesibilidad',
+      '/perfil': 'Perfil',
+      '/admin': 'Administración',
+      '/docente/contenidos': 'Contenidos',
+    };
+    const title = titles[location.pathname] || 'AccesoEdu';
+    document.title = `${title} | AccesoEdu`;
     const el = document.getElementById('page-heading');
     el?.focus();
+    announce(`Página nueva: ${title}`);
   }, [location.pathname]);
 
   // Compatibility: legacy pages still pass children; the application router
@@ -25,20 +40,9 @@ export function AppLayout({ children }) {
         <Sidebar />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <Topbar />
-          <AnimatePresence mode="wait">
-            <motion.main
-              key={location.pathname}
-              id="main-content"
-              className="main-content"
-              tabIndex={-1}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-            >
-              <Outlet />
-            </motion.main>
-          </AnimatePresence>
+          <main id="main-content" className="main-content" tabIndex={-1}>
+            <Outlet />
+          </main>
         </div>
       </div>
     </>

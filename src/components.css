@@ -440,6 +440,47 @@ body.reading-ruler::after {
 body.distraction-free .main-content::before { display: none; }
 body.distraction-free .main-content { max-width: 100%; }
 
+.command-backdrop {
+  position: fixed; inset: 0; z-index: 600;
+  background: rgba(15, 10, 28, 0.58);
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: min(12vh, 96px) 16px 16px;
+}
+.command-dialog {
+  width: 100%; max-width: 620px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(15, 10, 28, 0.28);
+  overflow: hidden;
+}
+.command-search {
+  min-height: 60px; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+}
+.command-search input {
+  flex: 1; min-width: 0; border: none; outline: none;
+  background: transparent; color: var(--text);
+  font: inherit; font-size: 1rem;
+}
+.command-search kbd,
+.command-action kbd {
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text-sec);
+  padding: 3px 7px; font-size: 0.68rem;
+}
+.command-list { max-height: 420px; overflow-y: auto; padding: 8px; }
+.command-action {
+  width: 100%; min-height: 48px;
+  display: flex; align-items: center; gap: 10px;
+  border: 0; border-radius: 10px; background: transparent;
+  color: var(--text); padding: 9px 11px; text-align: left;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.command-action span { flex: 1; }
+.command-action.active,
+.command-action:hover { background: var(--lilac); color: var(--purple); }
+.command-empty { margin: 0; padding: 24px; text-align: center; color: var(--text-sec); }
+
 /* ── REDUCE MOTION ─────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
