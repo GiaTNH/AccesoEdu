@@ -6,6 +6,7 @@ const read = path => readFileSync(join(process.cwd(), path), 'utf8');
 const rls = read('database/migrations/0003_rls_storage.sql');
 const users = read('database/migrations/0004_sp_functions.sql');
 const signup = read('database/migrations/0002b_pending_auth_provisioning.sql');
+const initialAccessibilityProfiles = read('database/migrations/20261208_initial_accessibility_profiles.sql');
 const activity = read('database/migrations/0005_sp_functions_rest.sql');
 const workflows = read('database/migrations/20261203_academic_workflows.sql');
 const registration = read('supabase/functions/registrar-institucion/index.ts');
@@ -80,5 +81,15 @@ describe('Supabase migration contract', () => {
     expect(userProvisioning).toMatch(/auth\.getUser\(token\)/);
     expect(userProvisioning).toMatch(/actor\.rol !== 'admin'/);
     expect(activity).toMatch(/i\.curso_id=a\.curso_id AND i\.estudiante_id=auth\.uid\(\)/i);
+  });
+
+  it('applies allowlisted accessibility profiles before first sign-in', () => {
+    expect(initialAccessibilityProfiles).toMatch(/perfil_accesibilidad IN \('standard','external-reader','accesoedu-voice'\)/i);
+    expect(initialAccessibilityProfiles).toMatch(/v_pending\.perfil_accesibilidad = 'external-reader'/i);
+    expect(initialAccessibilityProfiles).toMatch(/v_pending\.perfil_accesibilidad = 'accesoedu-voice'/i);
+    expect(userProvisioning).toMatch(/perfil_accesibilidad: rol === 'estudiante' \? accessibilityProfile : 'standard'/);
+    expect(userProvisioning).toMatch(/body\.action === 'apply-accessibility-profile'/);
+    expect(userProvisioning).toMatch(/account\.user\.last_sign_in_at/);
+    expect(userProvisioning).toMatch(/last_sign_in_at: authAccounts\.get\(profile\.id\)/);
   });
 });

@@ -42,6 +42,8 @@ Ejecuta las migraciones en el SQL Editor de Supabase en orden:
 14. `database/migrations/20261204_grade_attribution.sql`
 15. `database/migrations/20261205_delivery_user_relationships.sql`
 16. `database/migrations/20261206_activity_attachments.sql`
+17. `database/migrations/20261207_lecciones_rls_correlation.sql`
+18. `database/migrations/20261208_initial_accessibility_profiles.sql`
 
 `database/seed.sql` solo corresponde a entornos de prueba; después de todas las migraciones, agrega contenido académico y eventos de demostración sin crear usuarios ni matrículas ficticias. Consulta `docs/SETUP_SUPABASE.md`.
 No ejecutes `20261126_student_signup_profile_trigger.sql`: fue sustituida por `0002b_pending_auth_provisioning.sql`.

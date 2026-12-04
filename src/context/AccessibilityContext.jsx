@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components */
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useLayoutEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { isSupabaseEnabled } from '../lib/backendMode';
 import { useAuth } from './AuthContext';
@@ -41,7 +41,6 @@ const DEFAULTS = Object.freeze({
 });
 
 const getStorageKey = userId => `accesoedu_prefs:${userId || 'guest'}`;
-const DEVICE_VOICE_KEY = 'accesoedu_voice_device';
 const preferenceCache = new Map();
 
 function normalizePrefs(value = {}) {
@@ -61,10 +60,8 @@ function readLocalPrefs(key) {
   try {
     const saved = localStorage.getItem(key);
     const prefs = normalizePrefs(saved ? JSON.parse(saved) : {});
-    const deviceVoice = JSON.parse(localStorage.getItem(DEVICE_VOICE_KEY) || '{}');
-    const merged = normalizePrefs({ ...prefs, ...deviceVoice });
-    preferenceCache.set(key, merged);
-    return merged;
+    preferenceCache.set(key, prefs);
+    return prefs;
   } catch (error) {
     console.warn('No se pudieron leer las preferencias locales de accesibilidad.', error);
     preferenceCache.set(key, DEFAULTS);
@@ -105,17 +102,28 @@ export function AccessibilityProvider({ children }) {
   const { user } = useAuth();
   const [prefsByUser, setPrefsByUser] = useState({});
   const [cloudError, setCloudError] = useState('');
+  const [loadState, setLoadState] = useState({ userId: null, attempt: -1, error: '' });
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const storageKey = getStorageKey(user?.id);
   const prefs = prefsByUser[storageKey] || readLocalPrefs(storageKey);
+  const loading = Boolean(user?.id && isSupabaseEnabled()
+    && (loadState.userId !== user.id || loadState.attempt !== loadAttempt));
+  const loadError = user?.id === loadState.userId && loadAttempt === loadState.attempt
+    ? loadState.error
+    : '';
 
   useEffect(() => {
     let active = true;
     const userId = user?.id;
     const key = getStorageKey(userId);
 
-    if (!userId || !isSupabaseEnabled()) return () => { active = false; };
+    if (!userId || !isSupabaseEnabled()) {
+      return () => { active = false; };
+    }
 
-    supabase
+    let errorMessage = '';
+
+    void supabase
       .from('preferencias_accesibilidad')
       .select('*')
       .eq('usuario_id', userId)
@@ -123,38 +131,34 @@ export function AccessibilityProvider({ children }) {
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
-          setCloudError('No se pudieron cargar las preferencias guardadas en la nube.');
+          errorMessage = 'No se pudieron cargar tus preferencias de accesibilidad. Comprueba tu conexión e inténtalo de nuevo.';
           console.error('Error al cargar preferencias de accesibilidad.', error);
           return;
         }
-        if (!data) return;
-        let deviceVoice = {};
-        try {
-          deviceVoice = JSON.parse(localStorage.getItem(DEVICE_VOICE_KEY) || '{}');
-        } catch {
-          deviceVoice = {};
+        if (!data) {
+          errorMessage = 'No se encontraron tus preferencias de accesibilidad en la nube. Contacta a Dirección para que revise tu cuenta.';
+          return;
         }
-        const cloudPrefs = normalizePrefs({ ...fromDatabase(data), ...deviceVoice });
+        const cloudPrefs = fromDatabase(data);
         preferenceCache.set(key, cloudPrefs);
         setPrefsByUser(previous => ({ ...previous, [key]: cloudPrefs }));
+      })
+      .catch(error => {
+        if (!active) return;
+        errorMessage = 'No se pudieron cargar tus preferencias de accesibilidad. Comprueba tu conexión e inténtalo de nuevo.';
+        console.error('Error al cargar preferencias de accesibilidad.', error);
+      })
+      .finally(() => {
+        if (active) setLoadState({ userId, attempt: loadAttempt, error: errorMessage });
       });
 
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, loadAttempt]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     preferenceCache.set(storageKey, prefs);
     try {
       localStorage.setItem(storageKey, JSON.stringify(prefs));
-      localStorage.setItem(DEVICE_VOICE_KEY, JSON.stringify({
-        voiceGuide: prefs.voiceGuide,
-        voiceSpeed: prefs.voiceSpeed,
-        voiceName: prefs.voiceName,
-        voicePitch: prefs.voicePitch,
-        voiceVolume: prefs.voiceVolume,
-        voiceLocalOnly: prefs.voiceLocalOnly,
-        voiceMode: prefs.voiceMode,
-      }));
     } catch (error) {
       console.warn('No se pudieron guardar localmente las preferencias de accesibilidad.', error);
     }
@@ -198,6 +202,10 @@ export function AccessibilityProvider({ children }) {
     const defaultPrefs = { ...DEFAULTS };
     setPrefsByUser(previous => ({ ...previous, [storageKey]: defaultPrefs }));
     return defaultPrefs;
+  };
+
+  const retryLoad = () => {
+    setLoadAttempt(attempt => attempt + 1);
   };
 
   const saveToCloud = async (nextPrefs = prefs) => {
@@ -247,7 +255,7 @@ export function AccessibilityProvider({ children }) {
   };
 
   return (
-    <AccessibilityContext.Provider value={{ prefs, update, reset, saveToCloud, cloudError }}>
+    <AccessibilityContext.Provider value={{ prefs, update, reset, saveToCloud, cloudError, loading, loadError, retryLoad }}>
       {children}
     </AccessibilityContext.Provider>
   );

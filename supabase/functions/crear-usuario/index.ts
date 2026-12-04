@@ -9,12 +9,77 @@ const corsHeaders = {
 };
 
 const allowedRoles = ['estudiante', 'docente', 'admin'];
+const defaultAccessibilitySettings = {
+  tamano_fuente_pct: 100,
+  familia_tipografica: 'interfaz',
+  contraste: 'normal',
+  tema: 'automatico',
+  alto_contraste: false,
+  subtitulos: true,
+  subtitulos_tamano_pct: 100,
+  reducir_animaciones: false,
+  lector_pantalla: false,
+  guia_voz: false,
+  interlineado: 1.5,
+  espaciado_letras: 0,
+  espaciado_palabras: 0,
+  espaciado_parrafos: 2,
+  ancho_linea_em: 72,
+  cursor_grande: false,
+  resaltar_enlaces: false,
+  regla_lectura: false,
+  lectura_sin_distracciones: false,
+  velocidad_audio: 1,
+  velocidad_voz: 1,
+  voz_nombre: null,
+  voz_tono: 1,
+  voz_volumen: 1,
+  voz_modo: 'navigation',
+  voz_local: false,
+  reproduccion_automatica: false,
+};
+const accessibilityProfileOverrides = {
+  standard: {},
+  'external-reader': {
+    reducir_animaciones: true,
+    resaltar_enlaces: true,
+    lectura_sin_distracciones: true,
+  },
+  'accesoedu-voice': {
+    reducir_animaciones: true,
+    guia_voz: true,
+    lector_pantalla: true,
+    lectura_sin_distracciones: true,
+  },
+};
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
+}
+
+function getAccessibilitySettings(profile: string) {
+  if (!Object.prototype.hasOwnProperty.call(accessibilityProfileOverrides, profile)) return null;
+  const overrides = accessibilityProfileOverrides[profile as keyof typeof accessibilityProfileOverrides];
+  return { ...defaultAccessibilitySettings, ...overrides };
+}
+
+async function saveAccessibilitySettings(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+  profile: string,
+) {
+  const settings = getAccessibilitySettings(profile);
+  if (!settings) return { ok: false };
+  const { error } = await admin.from('preferencias_accesibilidad').upsert({
+    usuario_id: userId,
+    ...settings,
+    actualizado_en: new Date().toISOString(),
+  }, { onConflict: 'usuario_id' });
+  if (error) console.error('Error al guardar preferencias iniciales de accesibilidad.', error);
+  return { ok: !error };
 }
 
 Deno.serve(async (request) => {
@@ -71,13 +136,18 @@ Deno.serve(async (request) => {
         .order('creado_en', { ascending: false });
       if (profilesError) return jsonResponse({ error: 'No se pudo cargar la lista de usuarios.' }, 500);
 
-      const emails = new Map<string, string>();
+      const authAccounts = new Map<string, { email: string; lastSignInAt: string | null }>();
       const pendingIds = new Set((profiles || []).map((profile) => profile.id));
       for (let page = 1; pendingIds.size > 0; page += 1) {
         const { data: authUsers, error: listError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
         if (listError) return jsonResponse({ error: 'No se pudieron cargar los correos de usuario.' }, 500);
         for (const authUser of authUsers.users) {
-          if (pendingIds.delete(authUser.id)) emails.set(authUser.id, authUser.email || '');
+          if (pendingIds.delete(authUser.id)) {
+            authAccounts.set(authUser.id, {
+              email: authUser.email || '',
+              lastSignInAt: authUser.last_sign_in_at || null,
+            });
+          }
         }
         if (authUsers.users.length < 1000) break;
       }
@@ -85,9 +155,39 @@ Deno.serve(async (request) => {
       return jsonResponse({
         users: (profiles || []).map((profile) => ({
           ...profile,
-          email: emails.get(profile.id) || '',
+          email: authAccounts.get(profile.id)?.email || '',
+          last_sign_in_at: authAccounts.get(profile.id)?.lastSignInAt || null,
         })),
       });
+    }
+
+    if (body.action === 'apply-accessibility-profile') {
+      const userId = typeof body.userId === 'string' ? body.userId : '';
+      const profile = typeof body.profile === 'string' ? body.profile : '';
+      if (!getAccessibilitySettings(profile)) {
+        return jsonResponse({ error: 'El perfil inicial de accesibilidad no es válido.' }, 400);
+      }
+
+      const { data: target, error: targetError } = await admin.from('usuarios')
+        .select('id, rol, activo')
+        .eq('id', userId)
+        .eq('institucion_id', actor.institucion_id)
+        .maybeSingle();
+      if (targetError) return jsonResponse({ error: 'No se pudo validar el usuario.' }, 500);
+      if (!target) return jsonResponse({ error: 'El usuario no existe en tu institución.' }, 404);
+      if (target.rol !== 'estudiante' || !target.activo) {
+        return jsonResponse({ error: 'Solo se puede preparar el perfil de un estudiante activo.' }, 409);
+      }
+
+      const { data: account, error: accountError } = await admin.auth.admin.getUserById(target.id);
+      if (accountError || !account.user) return jsonResponse({ error: 'No se pudo validar la cuenta del estudiante.' }, 500);
+      if (account.user.last_sign_in_at) {
+        return jsonResponse({ error: 'El estudiante ya ingresó. Puede configurar sus preferencias desde Accesibilidad.' }, 409);
+      }
+
+      const saved = await saveAccessibilitySettings(admin, target.id, profile);
+      if (!saved.ok) return jsonResponse({ error: 'No se pudieron guardar las preferencias iniciales.' }, 500);
+      return jsonResponse({ ok: true });
     }
 
     if (body.action === 'update') {
@@ -136,8 +236,13 @@ Deno.serve(async (request) => {
     const rol = body.rol;
     const mode = body.mode;
     const password = typeof body.password === 'string' ? body.password : '';
+    const accessibilityProfile = typeof body.accessibilityProfile === 'string'
+      ? body.accessibilityProfile
+      : 'standard';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !nombre || nombre.length > 100
       || !allowedRoles.includes(rol) || !['invite', 'temporary'].includes(mode)
+      || !getAccessibilitySettings(accessibilityProfile)
+      || (rol !== 'estudiante' && accessibilityProfile !== 'standard')
       || (mode === 'temporary' && Array.from(password).length < 12)
       || (mode === 'temporary' && password.length > 128)) {
       return jsonResponse({ error: 'Datos de usuario no válidos.' }, 400);
@@ -149,6 +254,7 @@ Deno.serve(async (request) => {
       institucion_id: actor.institucion_id,
       nombre,
       rol,
+      perfil_accesibilidad: rol === 'estudiante' ? accessibilityProfile : 'standard',
       solicitante_id: actor.id,
     });
     if (pendingError) return jsonResponse({ error: 'No se pudo crear la invitación.' }, 409);
