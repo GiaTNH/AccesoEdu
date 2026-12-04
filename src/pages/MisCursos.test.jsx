@@ -15,13 +15,9 @@ const mocks = vi.hoisted(() => ({
   listEnrollments: vi.fn(),
   enrollStudents: vi.fn(),
   withdrawStudent: vi.fn(),
-  getProgress: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }));
-vi.mock('../context/ProgressContext', () => ({
-  useProgress: () => ({ getProgress: mocks.getProgress }),
-}));
 vi.mock('../components/AppLayout', () => ({
   AppLayout: ({ children }) => children,
   announce: vi.fn(),
@@ -79,7 +75,6 @@ describe('admin course creation form', () => {
     mocks.listEnrollments.mockResolvedValue({ ok: true, data: [] });
     mocks.enrollStudents.mockResolvedValue({ ok: true, data: 1 });
     mocks.withdrawStudent.mockResolvedValue({ ok: true });
-    mocks.getProgress.mockReturnValue({ progreso: 0, completadas: [] });
   });
 
   afterEach(() => cleanup());
@@ -132,7 +127,7 @@ describe('admin course creation form', () => {
     expect(screen.getByLabelText('Descripción')).toHaveValue('Culturas y procesos históricos.');
   });
 
-  it('opens course details for administrators instead of redirecting to user management', async () => {
+  it('opens course details without presenting modules or lessons', async () => {
     mocks.listCourses.mockResolvedValue({
       ok: true,
       data: [{
@@ -140,12 +135,6 @@ describe('admin course creation form', () => {
         titulo: 'Biología',
         descripcion: 'Explora los seres vivos.',
         estado: 'borrador',
-        modulos: [{
-          id: 'module-1',
-          titulo: 'Fundamentos',
-          descripcion: 'Conceptos básicos.',
-          lecciones: [{ id: 'lesson-1', titulo: 'La célula', duracion_texto: '20 minutos' }],
-        }],
       }],
     });
     renderCoursesPage();
@@ -154,8 +143,8 @@ describe('admin course creation form', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Biología' });
     expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { level: 4, name: /Fundamentos/ })).toBeInTheDocument();
-    expect(within(dialog).getByText('La célula')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Módulo/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/lecciones/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Panel de Dirección' })).not.toBeInTheDocument();
   });
 

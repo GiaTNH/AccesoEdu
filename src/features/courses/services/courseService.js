@@ -13,8 +13,7 @@ export const courseService = {
       .select(`
         id,docente_id,titulo,descripcion,icono,color_hex,categoria,duracion_texto,
         estado,publicado,
-        inscripciones(id,estudiante_id,progreso_pct),
-        modulos(id,titulo,orden,lecciones(id,titulo,orden,tipo,duracion_texto,publicada))
+        inscripciones(id,estudiante_id,progreso_pct)
       `)
       .order('titulo');
     if (error) return { ok: false, error: error.message };
@@ -54,55 +53,6 @@ export const courseService = {
         curso_docentes: assignmentsByCourse.get(course.id) || [],
       })),
     };
-  },
-
-  async get(courseId) {
-    if (!supabase) return unavailable();
-    const { data, error } = await supabase
-      .from('cursos')
-      .select(`
-        id,titulo,descripcion,estado,publicado,
-        modulos(id,titulo,descripcion,orden,
-          lecciones(id,titulo,orden,tipo,contenido_texto,archivo_url,
-            transcripcion,subtitulos_url,audiodescripcion_url,duracion_texto,publicada))
-      `)
-      .eq('id', courseId)
-      .maybeSingle();
-    return error ? { ok: false, error: error.message } : { ok: true, data };
-  },
-
-  async createModule(courseId, payload) {
-    if (!supabase) return unavailable();
-    const { data, error } = await supabase
-      .from('modulos')
-      .insert({
-        curso_id: courseId,
-        titulo: payload.title.trim(),
-        descripcion: payload.description.trim() || null,
-        orden: payload.order,
-      })
-      .select('id,titulo,descripcion,orden')
-      .single();
-    return error ? { ok: false, error: error.message } : { ok: true, data };
-  },
-
-  async createLesson(courseId, moduleId, payload) {
-    if (!supabase) return unavailable();
-    const { data, error } = await supabase
-      .from('lecciones')
-      .insert({
-        curso_id: courseId,
-        modulo_id: moduleId,
-        titulo: payload.title.trim(),
-        orden: payload.order,
-        tipo: 'texto',
-        contenido_texto: payload.content.trim(),
-        duracion_texto: payload.duration.trim() || null,
-        publicada: true,
-      })
-      .select('id,titulo,orden,tipo,duracion_texto,publicada')
-      .single();
-    return error ? { ok: false, error: error.message } : { ok: true, data };
   },
 
   async create(payload) {

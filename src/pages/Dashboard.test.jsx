@@ -7,15 +7,11 @@ const mocks = vi.hoisted(() => ({
   listCourses: vi.fn(),
   listActivities: vi.fn(),
   listDeliveries: vi.fn(),
-  getProgress: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock('../context/AccessibilityContext', () => ({
   useAccessibility: () => ({ prefs: { reduceMotion: true } }),
-}));
-vi.mock('../context/ProgressContext', () => ({
-  useProgress: () => ({ getProgress: mocks.getProgress }),
 }));
 vi.mock('../components/AppLayout', () => ({ AppLayout: ({ children }) => children }));
 vi.mock('../components/AccessibilityWelcome', () => ({
@@ -67,7 +63,6 @@ describe('role dashboard', () => {
       }],
     });
     mocks.listDeliveries.mockResolvedValue({ ok: true, data: [] });
-    mocks.getProgress.mockReturnValue({ progreso: 35, completadas: [] });
   });
 
   afterEach(() => cleanup());
@@ -79,7 +74,7 @@ describe('role dashboard', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('heading', { name: /Continúa donde lo dejaste/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tus cursos' })).toBeInTheDocument();
     expect(screen.getByText('Práctica de álgebra')).toBeInTheDocument();
     expect(screen.getByText('Matemática')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cursos inscritos: 1' })).toHaveAttribute('href', '/cursos');

@@ -1,16 +1,14 @@
 import { useEffect } from 'react';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
-  ArrowRight, Atom, Award, BookOpen, CalendarClock, CheckCircle, Clock3,
+  ArrowRight, Atom, Award, BookOpen, CalendarClock, Clock3,
   Code2, FlaskConical, GraduationCap, Landmark, Languages, Palette, Send, Sigma, Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout';
 import { AccessibilityWelcome } from '../components/AccessibilityWelcome';
-import { ProgressRing } from '../components/ProgressRing';
 import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from '../context/AccessibilityContext';
-import { useProgress } from '../context/ProgressContext';
 import { activityService } from '../features/actividades/services/activityService';
 import { courseService } from '../features/courses/services/courseService';
 import { getVisibleCoursesForUser } from '../features/courses/utils/courseVisibility';
@@ -66,8 +64,8 @@ function StatCard({ icon: Icon, label, value, to, index, reduceMotion, tone = 'd
   );
 }
 
-function CourseCard({ course, progress, student }) {
-  const target = student ? `/leccion/${course.id}` : '/cursos';
+function CourseCard({ course, student }) {
+  const target = '/cursos';
   const variant = Array.from(course.id || course.titulo || '').reduce(
     (hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0,
     7,
@@ -90,12 +88,11 @@ function CourseCard({ course, progress, student }) {
             </span>
             <h3>{course.titulo}</h3>
           </div>
-          {student && <ProgressRing value={progress} size={56} stroke={5} />}
         </div>
         <p className="dashboard-course-description">{course.descripcion || 'El docente todavía no agrega una descripción.'}</p>
         {course.categoria && <p className="dashboard-course-category">{course.categoria}</p>}
         <Link className="btn btn-secondary" to={target}>
-          {student ? 'Continuar curso' : 'Abrir curso'}
+          {student ? 'Ver curso' : 'Abrir curso'}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
@@ -210,7 +207,6 @@ function AdminWidget({ courses, reduceMotion }) {
 export default function Dashboard() {
   const { user } = useAuth();
   const { prefs } = useAccessibility();
-  const { getProgress } = useProgress();
   const { data: courses, loading, error, warning } = useFeatureData(
     () => courseService.list(),
     [user?.id],
@@ -241,21 +237,12 @@ export default function Dashboard() {
   const student = user?.rol === 'estudiante';
   const teacher = user?.rol === 'docente';
   const admin = user?.rol === 'admin';
-  const completedLessons = visibleCourses.reduce(
-    (sum, course) => sum + getProgress(course.id).completadas.length,
-    0,
-  );
-  const averageProgress = visibleCourses.length
-    ? Math.round(visibleCourses.reduce((sum, course) => sum + getProgress(course.id).progreso, 0) / visibleCourses.length)
-    : 0;
   const activeStudents = new Set(visibleCourses.flatMap(course =>
     course.inscripciones?.filter(enrollment => enrollment.estado === 'activa').map(enrollment => enrollment.estudiante_id) || []
   )).size;
   const teacherCount = new Set(visibleCourses.flatMap(course =>
     course.curso_docentes?.map(assignment => assignment.docente_id) || []
   )).size;
-  const lessonCount = visibleCourses.reduce((sum, course) =>
-    sum + (course.modulos?.reduce((moduleCount, module) => moduleCount + (module.lecciones?.length || 0), 0) || 0), 0);
   const stats = admin
     ? [
         { icon: Users, label: 'Estudiantes matriculados', value: activeStudents, to: '/calificaciones', tone: 'students' },
@@ -266,12 +253,12 @@ export default function Dashboard() {
       ? [
           { icon: BookOpen, label: 'Cursos asignados', value: visibleCourses.length, to: '/cursos' },
           { icon: Users, label: 'Estudiantes inscritos', value: activeStudents, to: '/calificaciones' },
-          { icon: Clock3, label: 'Lecciones publicadas', value: lessonCount, to: '/cursos' },
+          { icon: CalendarClock, label: 'Actividades del curso', value: activities.length, to: '/tareas' },
         ]
       : [
           { icon: BookOpen, label: 'Cursos inscritos', value: visibleCourses.length, to: '/cursos' },
-          { icon: CheckCircle, label: 'Lecciones completadas', value: completedLessons, to: '/cursos' },
-          { icon: Award, label: 'Progreso promedio', value: `${averageProgress}%`, to: '/calificaciones' },
+          { icon: CalendarClock, label: 'Tareas y evaluaciones', value: activities.length, to: '/tareas' },
+          { icon: Send, label: 'Entregas enviadas', value: deliveries.length, to: '/tareas' },
         ];
   const roleTitle = admin ? 'Dirección académica' : teacher ? 'Espacio docente' : 'Mi aprendizaje';
   const HeroIcon = admin ? GraduationCap : teacher ? BookOpen : Award;
@@ -329,17 +316,10 @@ export default function Dashboard() {
             {admin
               ? <AdminWidget courses={courses} reduceMotion={prefs.reduceMotion} />
               : <UpcomingWidget user={user} courses={visibleCourses} activities={activities} deliveries={deliveries} />}
-            {student && (
-              <section className="dashboard-widget dashboard-progress-widget" aria-labelledby="dashboard-progress-title">
-                <div className="dashboard-widget-heading"><div><Award size={18} aria-hidden="true" /><h2 id="dashboard-progress-title">Tu avance</h2></div><Link to="/calificaciones">Ver notas <ArrowRight size={15} aria-hidden="true" /></Link></div>
-                <ProgressRing value={averageProgress} size={82} stroke={7} />
-                <p>Promedio de progreso en tus cursos inscritos</p>
-              </section>
-            )}
           </div>
           <section className="dashboard-courses" aria-labelledby="courses-title">
             <div className="dashboard-section-heading">
-              <div><h2 id="courses-title" className="dashboard-courses-title">{student ? 'Continúa donde lo dejaste' : admin ? 'Cursos de la institución' : 'Cursos que enseñas'}</h2><p className="dashboard-courses-subtitle">{student ? 'Retoma una lección o sigue avanzando en tus cursos.' : admin ? 'Un vistazo a los cursos y su actividad académica.' : 'Materiales y cursos asignados a tu enseñanza.'}</p></div>
+              <div><h2 id="courses-title" className="dashboard-courses-title">{student ? 'Tus cursos' : admin ? 'Cursos de la institución' : 'Cursos que enseñas'}</h2><p className="dashboard-courses-subtitle">{student ? 'Explora tus cursos y revisa sus tareas y evaluaciones.' : admin ? 'Un vistazo a los cursos y su actividad académica.' : 'Materiales y cursos asignados a tu enseñanza.'}</p></div>
               <Link className="btn btn-ghost" to="/cursos">Ver todos <ArrowRight size={15} aria-hidden="true" /></Link>
             </div>
             {visibleCourses.length === 0 ? (
@@ -358,7 +338,7 @@ export default function Dashboard() {
               >
                 {visibleCourses.slice(0, 6).map(course => (
                   <motion.div key={course.id} variants={ENTER}>
-                    <CourseCard course={course} progress={getProgress(course.id).progreso} student={student} />
+                    <CourseCard course={course} student={student} />
                   </motion.div>
                 ))}
               </motion.div>

@@ -1,10 +1,8 @@
 /* oxlint-disable react/set-state-in-effect */
-import { Atom, BookOpen, CheckCircle, Clock3, Code2, FlaskConical, Landmark, Languages, Palette, Plus, Search, Sigma, Tag, X } from 'lucide-react';
+import { Atom, BookOpen, Clock3, Code2, FlaskConical, Landmark, Languages, Palette, Plus, Search, Sigma, Tag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppLayout } from '../components/AppLayout';
-import { ProgressRing } from '../components/ProgressRing';
 import { useAuth } from '../context/AuthContext';
-import { useProgress } from '../context/ProgressContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRetainedState } from '../context/PageDraftContext';
 import { courseService } from '../features/courses/services/courseService';
@@ -62,7 +60,6 @@ const COURSE_CATEGORIES = [
 
 export default function MisCursos() {
   const { user } = useAuth();
-  const { getProgress } = useProgress();
   const location = useLocation();
   const navigate = useNavigate();
   const [search, setSearch] = useRetainedState(`cursos:${user?.id}:search`, '');
@@ -558,35 +555,6 @@ export default function MisCursos() {
                   {viewingCourse.categoria && <span><Tag size={14} aria-hidden="true" /> {viewingCourse.categoria}</span>}
                   {viewingCourse.duracion_texto && <span><Clock3 size={14} aria-hidden="true" /> {viewingCourse.duracion_texto}</span>}
                 </div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: 14 }}>Contenido del curso</h3>
-                {(viewingCourse.modulos || []).length === 0 ? (
-                  <p style={{ color: 'var(--text-sec)' }}>Todavía no hay módulos en este curso.</p>
-                ) : (
-                  <div style={{ display: 'grid', gap: 12 }}>
-                    {viewingCourse.modulos.map((module, index) => (
-                      <section key={module.id} className="card" style={{ padding: 18 }}>
-                        <h4 style={{ fontWeight: 800, marginBottom: 10 }}>
-                          Módulo {index + 1}: {module.titulo}
-                        </h4>
-                        {module.descripcion && <p style={{ color: 'var(--text-sec)', marginBottom: 10 }}>{module.descripcion}</p>}
-                        {(module.lecciones || []).length === 0 ? (
-                          <p style={{ color: 'var(--text-sec)', fontSize: '0.85rem' }}>Sin lecciones todavía.</p>
-                        ) : (
-                          <ol style={{ display: 'grid', gap: 8, paddingLeft: 22 }}>
-                            {module.lecciones.map(lesson => (
-                              <li key={lesson.id}>
-                                <span>{lesson.titulo}</span>
-                                {lesson.duracion_texto && (
-                                  <span style={{ color: 'var(--text-sec)', marginLeft: 8 }}>· {lesson.duracion_texto}</span>
-                                )}
-                              </li>
-                            ))}
-                          </ol>
-                        )}
-                      </section>
-                    ))}
-                  </div>
-                )}
                 {user?.rol === 'admin' && (
                   <section aria-label="Gestión académica del curso" style={{ display: 'grid', gap: 18, marginTop: 24 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -731,7 +699,6 @@ export default function MisCursos() {
               </div>
 
               <footer className="course-create-footer">
-                <p>{viewingCourse.modulos?.length || 0} módulo(s)</p>
                 <div>
                   <button type="button" className="btn btn-secondary" onClick={() => setViewingCourseId('')}>
                     Cerrar
@@ -772,15 +739,6 @@ export default function MisCursos() {
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 20 }}
         >
           {filtered.map(course => {
-            const progress = getProgress(course.id).progreso;
-            const completed = getProgress(course.id).completadas.length;
-            const lessonCount = course.modulos?.reduce(
-              (sum, module) => sum + (module.lecciones?.length || 0),
-              0,
-            ) || 0;
-            const nextLesson = course.modulos
-              ?.flatMap(module => module.lecciones || [])
-              .sort((a, b) => (a.orden || 0) - (b.orden || 0))[0];
             const { theme, Icon: CourseIcon } = getCourseVisual(course);
 
             return (
@@ -789,47 +747,27 @@ export default function MisCursos() {
                   <div className="course-card-cover-art" aria-hidden="true"><CourseIcon size={150} strokeWidth={1} /></div>
                   <div className="course-card-cover-icon"><CourseIcon size={28} aria-hidden="true" /></div>
                   <span>{course.categoria || 'Curso'}</span>
-                  {user?.rol === 'estudiante' && <ProgressRing value={progress} size={56} stroke={5} />}
                 </div>
                 <div style={{ padding: '16px 20px 20px' }}>
                   <h2 style={{ fontWeight: 800, fontSize: '1rem', marginBottom: 4 }}>{course.titulo}</h2>
                   <p style={{ color: 'var(--text-sec)', fontSize: '0.85rem', marginBottom: 14 }}>{course.descripcion || 'Sin descripción.'}</p>
                   <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-sec)' }}>
-                      <BookOpen size={13} aria-hidden="true" /> {lessonCount} lecciones
-                    </span>
                     {course.categoria && (
                       <span className="chip chip-purple"><Tag size={11} aria-hidden="true" /> {course.categoria}</span>
                     )}
                     {course.duracion_texto && (
                       <span className="chip chip-neutral"><Clock3 size={11} aria-hidden="true" /> {course.duracion_texto}</span>
                     )}
-                    {user?.rol === 'estudiante' && (
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-sec)' }}>
-                        <CheckCircle size={13} aria-hidden="true" /> {completed} completadas
-                      </span>
-                    )}
                   </div>
-                  {nextLesson && (
-                    <div style={{ background: 'var(--bg)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '0.8rem' }}>
-                      <span style={{ color: 'var(--text-sec)' }}>Siguiente: </span>
-                      <strong>{nextLesson.titulo}</strong>
-                    </div>
-                  )}
                   <button
                     className="btn btn-primary"
                     style={{ width: '100%' }}
                     onClick={() => {
-                      if (user?.rol === 'estudiante') navigate(`/leccion/${course.id}`);
-                      else if (user?.rol === 'docente') navigate(`/docente/contenidos?cursoId=${encodeURIComponent(course.id)}`);
+                      if (user?.rol === 'docente') navigate(`/docente/contenidos?cursoId=${encodeURIComponent(course.id)}`);
                       else setViewingCourseId(course.id);
                     }}
                   >
-                    {user?.rol === 'estudiante'
-                      ? 'Continuar curso'
-                      : user?.rol === 'docente'
-                        ? 'Gestionar contenidos'
-                        : 'Abrir curso'}
+                    {user?.rol === 'docente' ? 'Gestionar contenidos' : user?.rol === 'estudiante' ? 'Ver curso' : 'Abrir curso'}
                   </button>
                 </div>
               </motion.article>

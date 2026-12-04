@@ -1,14 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   user: { id: 'teacher-1', institucion_id: 'institution-1', rol: 'docente' },
   courses: [],
-  createModule: vi.fn(),
-  createLesson: vi.fn(),
-  reloadCourses: vi.fn(),
   reloadMaterials: vi.fn(),
 }));
 
@@ -19,11 +15,7 @@ vi.mock('../components/AppLayout', () => ({
   announce: vi.fn(),
 }));
 vi.mock('../features/courses/services/courseService', () => ({
-  courseService: {
-    list: vi.fn(),
-    createModule: mocks.createModule,
-    createLesson: mocks.createLesson,
-  },
+  courseService: { list: vi.fn() },
 }));
 vi.mock('../features/contenidos/services/contentService', () => ({
   contentService: { listByCourse: vi.fn() },
@@ -31,7 +23,7 @@ vi.mock('../features/contenidos/services/contentService', () => ({
 vi.mock('../shared/hooks/useFeatureData', () => ({
   useFeatureData: (_loader, _dependencies, cacheKey) => (
     cacheKey === 'courses:list'
-      ? { data: mocks.courses, loading: false, error: '', warning: '', reload: mocks.reloadCourses }
+      ? { data: mocks.courses, loading: false, error: '', warning: '' }
       : { data: [], loading: false, error: '', warning: '', reload: mocks.reloadMaterials }
   ),
 }));
@@ -49,59 +41,21 @@ function renderPage() {
   );
 }
 
-describe('DocenteContenidos course lessons', () => {
+describe('DocenteContenidos course materials', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    mocks.courses = [{ id: 'course-1', titulo: 'Matemática', modulos: [] }];
-    mocks.createModule.mockResolvedValue({ ok: true, data: { id: 'module-1' } });
-    mocks.createLesson.mockResolvedValue({ ok: true, data: { id: 'lesson-1' } });
-    mocks.reloadCourses.mockResolvedValue(undefined);
+    mocks.courses = [{ id: 'course-1', titulo: 'Matemática' }];
   });
 
   afterEach(() => cleanup());
 
-  it('creates a module for the selected course and refreshes the course list', async () => {
-    const user = userEvent.setup();
+  it('does not expose module and lesson management controls', () => {
     renderPage();
 
-    await user.type(screen.getByLabelText('Nombre del módulo'), 'Unidad 1');
-    await user.type(screen.getByLabelText('Descripción (opcional)'), 'Números');
-    await user.click(screen.getByRole('button', { name: 'Crear módulo' }));
-
-    await waitFor(() => {
-      expect(mocks.createModule).toHaveBeenCalledWith('course-1', {
-        title: 'Unidad 1',
-        description: 'Números',
-        order: 1,
-      });
-    });
-    expect(await screen.findByText('Módulo creado. Ahora puedes agregarle una lección.')).toBeInTheDocument();
-    expect(mocks.reloadCourses).toHaveBeenCalledOnce();
-  });
-
-  it('creates a lesson in the selected module and refreshes the course list', async () => {
-    mocks.courses = [{
-      id: 'course-1',
-      titulo: 'Matemática',
-      modulos: [{ id: 'module-1', titulo: 'Unidad 1', orden: 1, lecciones: [] }],
-    }];
-    renderPage();
-
-    fireEvent.change(screen.getByLabelText('Título de la lección'), { target: { value: 'Porcentajes' } });
-    fireEvent.change(screen.getByLabelText('Contenido de la lección'), { target: { value: 'Una explicación.' } });
-    fireEvent.change(screen.getByLabelText('Duración estimada (opcional)'), { target: { value: '10 min' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Crear lección' }));
-
-    await waitFor(() => {
-      expect(mocks.createLesson).toHaveBeenCalledWith('course-1', 'module-1', {
-        title: 'Porcentajes',
-        content: 'Una explicación.',
-        duration: '10 min',
-        order: 1,
-      });
-    });
-    expect(await screen.findByText('Lección creada y agregada al curso.')).toBeInTheDocument();
-    expect(mocks.reloadCourses).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Módulos y lecciones')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Crear módulo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Crear lección' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Escribir material' })).toBeInTheDocument();
   });
 });
