@@ -71,6 +71,40 @@ export const courseService = {
     return error ? { ok: false, error: error.message } : { ok: true, data };
   },
 
+  async createModule(courseId, payload) {
+    if (!supabase) return unavailable();
+    const { data, error } = await supabase
+      .from('modulos')
+      .insert({
+        curso_id: courseId,
+        titulo: payload.title.trim(),
+        descripcion: payload.description.trim() || null,
+        orden: payload.order,
+      })
+      .select('id,titulo,descripcion,orden')
+      .single();
+    return error ? { ok: false, error: error.message } : { ok: true, data };
+  },
+
+  async createLesson(courseId, moduleId, payload) {
+    if (!supabase) return unavailable();
+    const { data, error } = await supabase
+      .from('lecciones')
+      .insert({
+        curso_id: courseId,
+        modulo_id: moduleId,
+        titulo: payload.title.trim(),
+        orden: payload.order,
+        tipo: 'texto',
+        contenido_texto: payload.content.trim(),
+        duracion_texto: payload.duration.trim() || null,
+        publicada: true,
+      })
+      .select('id,titulo,orden,tipo,duracion_texto,publicada')
+      .single();
+    return error ? { ok: false, error: error.message } : { ok: true, data };
+  },
+
   async create(payload) {
     if (!supabase) return unavailable();
     const { data, error } = await supabase.rpc('sp_crear_curso', {

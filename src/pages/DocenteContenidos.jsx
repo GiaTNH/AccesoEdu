@@ -107,7 +107,7 @@ export default function DocenteContenidos() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [files, setFiles] = useRetainedState(`docente:${user?.id}:files`, []);
-  const { data: courses, loading: coursesLoading, error: coursesError, warning: coursesWarning } = useFeatureData(
+  const { data: courses, loading: coursesLoading, error: coursesError, warning: coursesWarning, reload: reloadCourses } = useFeatureData(
     () => courseService.list(),
     [user?.id],
     'courses:list',
@@ -122,9 +122,20 @@ export default function DocenteContenidos() {
     : courses.some(course => course.id === storedCourseId)
       ? storedCourseId
     : courses[0]?.id || '';
+  const selectedCourse = courses.find(course => course.id === selectedCourseId);
+  const courseModules = [...(selectedCourse?.modulos || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0));
   const youtubeId = extractYouTubeId(youtubeUrl);
   const [dragging, setDragging] = useState(false);
   const [published, setPublished] = useRetainedState(`docente:${user?.id}:published`, false);
+  const [moduleTitle, setModuleTitle] = useState('');
+  const [moduleDescription, setModuleDescription] = useState('');
+  const [lessonModuleId, setLessonModuleId] = useState('');
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [lessonContent, setLessonContent] = useState('');
+  const [lessonDuration, setLessonDuration] = useState('');
+  const [structureBusy, setStructureBusy] = useState(false);
+  const [structureError, setStructureError] = useState('');
+  const [structureMessage, setStructureMessage] = useState('');
   const [textTitle, setTextTitle] = useState('');
   const [textBody, setTextBody] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
@@ -152,6 +163,9 @@ export default function DocenteContenidos() {
   const totalReqs = files.reduce((a, f) => a + getReqs(f.tipo).length, 0);
   const doneReqs  = files.reduce((a, f) => a + getReqs(f.tipo).filter(r => (f.meta[r] || '').trim()).length, 0);
   const allReady  = totalReqs > 0 && doneReqs === totalReqs;
+  const activeLessonModuleId = courseModules.some(module => module.id === lessonModuleId)
+    ? lessonModuleId
+    : courseModules[0]?.id || '';
 
   const addFiles = useCallback((raw) => {
     const candidates = Array.from(raw);
@@ -178,6 +192,68 @@ export default function DocenteContenidos() {
   const handleDrop = (e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); };
   const handleUpdate = (id, field, val) => setFiles(p => p.map(f => f.id === id ? { ...f, meta: { ...f.meta, [field]: val } } : f));
   const handleRemove = (id) => { setFiles(p => p.filter(f => f.id !== id)); announce('Archivo eliminado'); };
+
+  const handleCreateModule = async event => {
+    event.preventDefault();
+    setStructureError('');
+    setStructureMessage('');
+    if (!moduleTitle.trim() || !selectedCourseId) {
+      setStructureError('Escribe el nombre del módulo y selecciona un curso.');
+      return;
+    }
+
+    setStructureBusy(true);
+    const result = await courseService.createModule(selectedCourseId, {
+      title: moduleTitle,
+      description: moduleDescription,
+      order: Math.max(0, ...courseModules.map(module => Number(module.orden) || 0)) + 1,
+    });
+    if (!result.ok) {
+      setStructureError(result.error);
+      setStructureBusy(false);
+      return;
+    }
+
+    setModuleTitle('');
+    setModuleDescription('');
+    setLessonModuleId(result.data.id);
+    setStructureMessage('Módulo creado. Ahora puedes agregarle una lección.');
+    announce('Módulo creado');
+    await reloadCourses();
+    setStructureBusy(false);
+  };
+
+  const handleCreateLesson = async event => {
+    event.preventDefault();
+    setStructureError('');
+    setStructureMessage('');
+    if (!activeLessonModuleId || !lessonTitle.trim() || !lessonContent.trim()) {
+      setStructureError('Selecciona un módulo y completa el título y el contenido de la lección.');
+      return;
+    }
+
+    const selectedModule = courseModules.find(module => module.id === activeLessonModuleId);
+    setStructureBusy(true);
+    const result = await courseService.createLesson(selectedCourseId, activeLessonModuleId, {
+      title: lessonTitle,
+      content: lessonContent,
+      duration: lessonDuration,
+      order: Math.max(0, ...(selectedModule?.lecciones || []).map(lesson => Number(lesson.orden) || 0)) + 1,
+    });
+    if (!result.ok) {
+      setStructureError(result.error);
+      setStructureBusy(false);
+      return;
+    }
+
+    setLessonTitle('');
+    setLessonContent('');
+    setLessonDuration('');
+    setStructureMessage('Lección creada y agregada al curso.');
+    announce('Lección creada');
+    await reloadCourses();
+    setStructureBusy(false);
+  };
 
   const handlePublish = async () => {
     setContentError('');
@@ -342,7 +418,7 @@ export default function DocenteContenidos() {
               Gestión de contenidos
             </h1>
             <p style={{ color: 'var(--text-sec)', fontSize: '0.9375rem' }}>
-              Sube archivos y completa los requisitos de accesibilidad antes de publicar.
+              Organiza el curso en módulos y lecciones, y agrega materiales complementarios accesibles.
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -397,6 +473,123 @@ export default function DocenteContenidos() {
                 {courses.map(course => <option key={course.id} value={course.id}>{course.titulo}</option>)}
               </select>
             </label>
+            <section className="card" aria-labelledby="course-lessons-heading" style={{ marginBottom: 20 }}>
+              <h2 id="course-lessons-heading" style={{ fontWeight: 800, marginBottom: 8 }}>Módulos y lecciones</h2>
+              <p style={{ color: 'var(--text-sec)', marginBottom: 16 }}>
+                Las lecciones que agregues aquí son las que aparecerán en el contador del curso y en la ruta de aprendizaje.
+              </p>
+              {structureError && <p role="alert" className="alert alert-error">{structureError}</p>}
+              {structureMessage && <p role="status" className="alert alert-success">{structureMessage}</p>}
+              <div style={{ display: 'grid', gap: 12, marginBottom: 20 }}>
+                {courseModules.length === 0 ? (
+                  <p style={{ color: 'var(--text-sec)' }}>Este curso todavía no tiene módulos ni lecciones.</p>
+                ) : courseModules.map((module, index) => {
+                  const lessons = [...(module.lecciones || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0));
+                  return (
+                    <article key={module.id} className="card" style={{ padding: 16 }}>
+                      <h3 style={{ fontWeight: 800, marginBottom: 8 }}>
+                        Módulo {index + 1}: {module.titulo} <span className="chip chip-purple">{lessons.length} lecciones</span>
+                      </h3>
+                      {module.descripcion && <p style={{ color: 'var(--text-sec)', marginBottom: 8 }}>{module.descripcion}</p>}
+                      {lessons.length === 0 ? (
+                        <p style={{ color: 'var(--text-sec)' }}>Aún no hay lecciones en este módulo.</p>
+                      ) : (
+                        <ol style={{ display: 'grid', gap: 6, paddingLeft: 22, margin: 0 }}>
+                          {lessons.map(lesson => <li key={lesson.id}>{lesson.titulo}</li>)}
+                        </ol>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="course-create-meta-grid">
+                <form onSubmit={handleCreateModule} className="card" style={{ padding: 16 }}>
+                  <h3 style={{ fontWeight: 800, marginBottom: 12 }}>Crear módulo</h3>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="course-module-title">Nombre del módulo</label>
+                    <input
+                      id="course-module-title"
+                      className="form-input"
+                      maxLength={200}
+                      required
+                      value={moduleTitle}
+                      onChange={event => setModuleTitle(event.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="course-module-description">Descripción (opcional)</label>
+                    <textarea
+                      id="course-module-description"
+                      className="form-input"
+                      rows={2}
+                      value={moduleDescription}
+                      onChange={event => setModuleDescription(event.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-secondary" disabled={structureBusy || !selectedCourseId}>
+                    {structureBusy ? 'Guardando…' : 'Crear módulo'}
+                  </button>
+                </form>
+                <form onSubmit={handleCreateLesson} className="card" style={{ padding: 16 }}>
+                  <h3 style={{ fontWeight: 800, marginBottom: 12 }}>Agregar lección de texto</h3>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="lesson-module">Módulo</label>
+                    <select
+                      id="lesson-module"
+                      className="form-input"
+                      value={activeLessonModuleId}
+                      onChange={event => setLessonModuleId(event.target.value)}
+                      required
+                      disabled={courseModules.length === 0}
+                    >
+                      {courseModules.length === 0
+                        ? <option value="">Crea un módulo primero</option>
+                        : courseModules.map(module => <option key={module.id} value={module.id}>{module.titulo}</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="course-lesson-title">Título de la lección</label>
+                    <input
+                      id="course-lesson-title"
+                      className="form-input"
+                      maxLength={200}
+                      required
+                      value={lessonTitle}
+                      onChange={event => setLessonTitle(event.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="course-lesson-content">Contenido de la lección</label>
+                    <textarea
+                      id="course-lesson-content"
+                      className="form-input"
+                      rows={4}
+                      required
+                      value={lessonContent}
+                      onChange={event => setLessonContent(event.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="course-lesson-duration">Duración estimada (opcional)</label>
+                    <input
+                      id="course-lesson-duration"
+                      className="form-input"
+                      maxLength={20}
+                      value={lessonDuration}
+                      onChange={event => setLessonDuration(event.target.value)}
+                      placeholder="Ej.: 10 min"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={structureBusy || courseModules.length === 0 || !selectedCourseId}
+                  >
+                    {structureBusy ? 'Guardando…' : 'Crear lección'}
+                  </button>
+                </form>
+              </div>
+            </section>
             <section className="card" aria-labelledby="text-material-heading" style={{ marginBottom: 20 }}>
               <h2 id="text-material-heading" style={{ fontWeight: 800, marginBottom: 8 }}>Escribir material</h2>
               <p style={{ color: 'var(--text-sec)', marginBottom: 16 }}>Publica explicaciones, lecturas o instrucciones directamente dentro del curso.</p>

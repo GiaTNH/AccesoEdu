@@ -101,6 +101,63 @@ describe('courseService.list', () => {
     });
   });
 
+  it('creates a module inside the selected course', async () => {
+    const moduleQuery = {
+      insert: vi.fn(),
+      select: vi.fn(),
+      single: vi.fn().mockResolvedValue({ data: { id: 'module-1' }, error: null }),
+    };
+    moduleQuery.insert.mockReturnValue(moduleQuery);
+    moduleQuery.select.mockReturnValue(moduleQuery);
+    supabaseMock.from.mockReturnValue(moduleQuery);
+
+    const result = await courseService.createModule('course-1', {
+      title: ' Unidad 1 ',
+      description: ' Introducción ',
+      order: 2,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: 'module-1' } });
+    expect(supabaseMock.from).toHaveBeenCalledWith('modulos');
+    expect(moduleQuery.insert).toHaveBeenCalledWith({
+      curso_id: 'course-1',
+      titulo: 'Unidad 1',
+      descripcion: 'Introducción',
+      orden: 2,
+    });
+  });
+
+  it('creates a published text lesson inside its selected module', async () => {
+    const lessonQuery = {
+      insert: vi.fn(),
+      select: vi.fn(),
+      single: vi.fn().mockResolvedValue({ data: { id: 'lesson-1' }, error: null }),
+    };
+    lessonQuery.insert.mockReturnValue(lessonQuery);
+    lessonQuery.select.mockReturnValue(lessonQuery);
+    supabaseMock.from.mockReturnValue(lessonQuery);
+
+    const result = await courseService.createLesson('course-1', 'module-1', {
+      title: ' Porcentajes ',
+      content: ' Una explicación. ',
+      duration: ' 10 min ',
+      order: 1,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: 'lesson-1' } });
+    expect(supabaseMock.from).toHaveBeenCalledWith('lecciones');
+    expect(lessonQuery.insert).toHaveBeenCalledWith({
+      curso_id: 'course-1',
+      modulo_id: 'module-1',
+      titulo: 'Porcentajes',
+      orden: 1,
+      tipo: 'texto',
+      contenido_texto: 'Una explicación.',
+      duracion_texto: '10 min',
+      publicada: true,
+    });
+  });
+
   it('updates editable course metadata by course id', async () => {
     const updateQuery = {
       update: vi.fn(),
