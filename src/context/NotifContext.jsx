@@ -4,7 +4,7 @@ import { isSupabaseEnabled } from '../lib/backendMode';
 import { useAuth } from './AuthContext';
 import { notificationService } from '../features/notificaciones/services/notificationService';
 
-/* oxlint-disable react(only-export-components) */
+/* oxlint-disable react/only-export-components */
 const NotifContext = createContext(null);
 
 function timeAgo(ts) {

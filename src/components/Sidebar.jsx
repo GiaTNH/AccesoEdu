@@ -1,8 +1,8 @@
+/* oxlint-disable react/set-state-in-effect */
 import { useState, useEffect, useRef } from 'react';
 import {
-  BookOpen, LayoutDashboard, User, Upload, Shield, LogOut, GraduationCap,
-  Menu, X, ClipboardCheck, Award, CalendarDays, Bell, CircleHelp, Users,
-  UserPlus, Building2, FileBarChart, CreditCard, Activity, LifeBuoy,
+  BookOpen, LayoutDashboard, User, LogOut, GraduationCap,
+  Menu, X, ClipboardCheck, Award, CalendarDays, Bell, CircleHelp, Users, BarChart3, CreditCard,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -22,11 +22,9 @@ const NAV = {
   ],
   docente: [
     { icon: LayoutDashboard, label: 'Panel',          path: '/dashboard' },
-    { icon: Upload,          label: 'Mis Contenidos', path: '/docente/contenidos' },
     { icon: GraduationCap,   label: 'Mis Cursos',     path: '/cursos' },
     { icon: ClipboardCheck,  label: 'Tareas y evaluaciones', path: '/tareas' },
-    { icon: ClipboardCheck,  label: 'Por calificar', path: '/calificaciones' },
-    { icon: Award,           label: 'Libro de calificaciones', path: '/calificaciones' },
+    { icon: Award,           label: 'Calificaciones', path: '/calificaciones' },
     { icon: Bell,            label: 'Notificaciones', path: '/notificaciones' },
     { icon: CircleHelp,      label: 'Ayuda', path: '/ayuda' },
     { icon: User,            label: 'Accesibilidad',  path: '/accesibilidad' },
@@ -34,22 +32,22 @@ const NAV = {
   ],
   admin: [
     { icon: LayoutDashboard, label: 'Panel',          path: '/dashboard' },
-    { icon: Shield,          label: 'Administración', path: '/admin' },
+    { icon: Users,           label: 'Usuarios',       path: '/admin' },
     { icon: BookOpen,        label: 'Cursos',         path: '/cursos' },
-    { icon: UserPlus,        label: 'Asignaciones y matrículas', path: '/cursos' },
-    { icon: Users,           label: 'Usuarios', path: '/admin' },
-    { icon: FileBarChart,    label: 'Reportes', path: '/dashboard' },
-    { icon: CreditCard,      label: 'Suscripción', path: '/admin' },
-    { icon: Building2,       label: 'Institución', path: '/perfil' },
-    { icon: Activity,        label: 'Actividad', path: '/admin' },
-    { icon: LifeBuoy,        label: 'Soporte', path: '/ayuda' },
+    { icon: Award,           label: 'Calificaciones',  path: '/calificaciones' },
+    { icon: CalendarDays,    label: 'Calendario',      path: '/calendario' },
+    { icon: BarChart3,       label: 'Reportes',        path: '/reportes' },
+    { icon: CreditCard,      label: 'Suscripción',     path: '/suscripcion' },
     { icon: Bell,            label: 'Notificaciones', path: '/notificaciones' },
+    { icon: CircleHelp,      label: 'Ayuda y soporte', path: '/ayuda' },
     { icon: User,            label: 'Accesibilidad',  path: '/accesibilidad' },
     { icon: User,            label: 'Mi Perfil',      path: '/perfil' },
   ],
 };
 
 function SidebarContent({ items, location, user, handleNav, logout }) {
+  const activeIndex = items.findIndex(item => item.path === location.pathname);
+
   return (
     <>
       <motion.button
@@ -69,10 +67,10 @@ function SidebarContent({ items, location, user, handleNav, logout }) {
 
       <ul className="sidebar-nav" role="list" style={{ listStyle: 'none' }}>
         {items.map(({ icon: Icon, label, path }, i) => {
-          const isActive = location.pathname === path;
+          const isActive = i === activeIndex;
           return (
             <motion.li
-              key={path}
+              key={`${path}:${label}`}
               initial={{ opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.06, duration: 0.3 }}
@@ -116,6 +114,7 @@ export function Sidebar() {
   const hamburgerRef = useRef(null);
   const mobileMenuRef = useRef(null);
 
+  /* oxlint-disable-next-line react/set-state-in-effect */
   // Cerrar sidebar al cambiar de ruta en móvil
   useEffect(() => { setOpen(false); }, [location.pathname]);
 

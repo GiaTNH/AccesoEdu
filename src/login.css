@@ -1,6 +1,22 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+.login-voice-button {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 50;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--purple);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 :root {
   --purple:       #6C3FC5;
   --purple-light: #8B5CF6;
@@ -8,6 +24,7 @@
   --purple-mid:   #3B1F6E;
   --lilac:        #EDE9FE;
   --teal:         #0D9488;
+  --teal-bg:      #CCFBF1;
   --yellow:       #F59E0B;
   --bg:           #F5F3FF;
   --surface:      #FFFFFF;
@@ -35,6 +52,28 @@
   --user-word-spacing: 0em;
   --user-paragraph-spacing: 1em;
   --user-line-width: 72ch;
+  --color-brand: var(--purple);
+  --color-brand-strong: var(--purple-dark);
+  --color-accent: var(--accent);
+  --surface-canvas: var(--bg);
+  --surface-raised: var(--surface);
+  --surface-subtle: var(--bg2);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-sec);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --shadow-card: var(--shadow);
+  --shadow-raised: var(--shadow-lg);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
+  --motion-slow: 900ms;
 }
 
 html { font-size: calc(var(--base-fs) * var(--scale)); }
@@ -48,6 +87,23 @@ body {
   word-spacing: var(--user-word-spacing);
   -webkit-font-smoothing: antialiased;
 }
+body { --accent: var(--purple); --accent-soft: var(--lilac); }
+body.role-estudiante { --accent: #5933A0; --accent-soft: #EDE9FE; }
+body.role-docente { --accent: #00615C; --accent-soft: #D7F2EE; }
+body.role-admin { --accent: #704000; --accent-soft: #FFF0D2; }
+
+body.contrast-oscuro.role-estudiante { --accent: #C4B5FD; --accent-soft: #251A3B; }
+body.contrast-oscuro.role-docente { --accent: #78D9CB; --accent-soft: #12302E; }
+body.contrast-oscuro.role-admin { --accent: #FFD27A; --accent-soft: #382B14; }
+body.contrast-alto.role-estudiante,
+body.contrast-alto.role-docente,
+body.contrast-alto.role-admin,
+body.contrast-alto-amarillo.role-estudiante,
+body.contrast-alto-amarillo.role-docente,
+body.contrast-alto-amarillo.role-admin { --accent: #FFFF00; --accent-soft: #171700; }
+body.contrast-daltonismo.role-estudiante { --accent: #2456A6; --accent-soft: #E3ECFA; }
+body.contrast-daltonismo.role-docente { --accent: #00665E; --accent-soft: #D7F2EE; }
+body.contrast-daltonismo.role-admin { --accent: #704000; --accent-soft: #FFF0D2; }
 
 :focus-visible {
   outline: 3px solid var(--focus-ring) !important;
@@ -82,7 +138,12 @@ body {
 
 .login-left {
   flex: 0 0 48%;
-  background: linear-gradient(145deg, #1E0A3C 0%, #3B1F6E 40%, #6C3FC5 80%, #6C3FC5 100%);
+  background-color: var(--purple-dark);
+  background-image:
+    linear-gradient(145deg, rgba(30,10,60,0.82), rgba(75,42,120,0.78) 55%, rgba(108,63,197,0.74)),
+    url('/fondo.jpg');
+  background-position: center;
+  background-size: cover;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -114,8 +175,16 @@ body {
 }
 
 .login-brand {
-  display: flex; align-items: center; gap: 14px;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  width: 100%;
   margin-bottom: 56px; position: relative;
+}
+.login-brand-logo {
+  display: block;
+  width: min(260px, 85%);
+  height: 180px;
+  object-fit: contain;
+  object-position: center;
 }
 .login-brand-icon {
   width: 48px; height: 48px;

@@ -1,4 +1,5 @@
 import { supabase } from '../../../lib/supabase';
+import { listEnrollmentStates } from '../../matriculas/services/enrollmentService';
 
 export const progressService = {
   async listForStudent(studentId) {
@@ -6,9 +7,8 @@ export const progressService = {
     const [inscriptions, completed] = await Promise.all([
       supabase
         .from('inscripciones')
-        .select('curso_id,progreso_pct,estado')
-        .eq('estudiante_id', studentId)
-        .eq('estado', 'activa'),
+        .select('id,curso_id,progreso_pct')
+        .eq('estudiante_id', studentId),
       supabase
         .from('progreso_lecciones')
         .select('leccion_id,completada,lecciones(id,curso_id,orden)')
@@ -17,7 +17,22 @@ export const progressService = {
     ]);
     if (inscriptions.error) return { ok: false, error: inscriptions.error.message };
     if (completed.error) return { ok: false, error: completed.error.message };
-    return { ok: true, data: { inscriptions: inscriptions.data || [], completed: completed.data || [] } };
+
+    const rows = inscriptions.data || [];
+    const states = await listEnrollmentStates(rows.map(enrollment => enrollment.id));
+    if (!states.ok) return states;
+    return {
+      ok: true,
+      data: {
+        inscriptions: rows
+          .map(enrollment => ({
+            ...enrollment,
+            estado: states.data.get(enrollment.id) || 'activa',
+          }))
+          .filter(enrollment => enrollment.estado === 'activa'),
+        completed: completed.data || [],
+      },
+    };
   },
 
   async markLesson(studentId, lessonId, courseId, progressPercent) {

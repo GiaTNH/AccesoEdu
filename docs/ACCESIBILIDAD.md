@@ -20,3 +20,14 @@
 - Verificar foco no obstruido y navegación con Tab/Shift+Tab/Escape.
 - Confirmar que las preferencias se aplican sin parpadeo al iniciar sesión.
 - Validar anuncios de notificaciones sin mover el foco.
+
+## Asistente de voz de AccesoEdu
+
+El asistente usa Web Speech API y está desactivado por defecto. Es un complemento opcional:
+no sustituye NVDA, JAWS, VoiceOver ni TalkBack y no se declara compatibilidad con lectores reales.
+
+- Activa o desactiva «Voz: activada/desactivada» en el encabezado o desde Accesibilidad.
+- Atajos: Alt+H ayuda, Alt+R leer página y Escape detener.
+- Las contraseñas no se describen con su contenido ni se envían a la voz.
+- Algunas voces pueden ser remotas. La configuración permite preferir voces locales.
+- Si el navegador no ofrece `speechSynthesis`, la interfaz y el teclado siguen utilizables.

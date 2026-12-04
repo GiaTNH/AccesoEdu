@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Upload, Image, Video, Headphones, CheckCircle, AlertCircle, X, Send, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
@@ -6,6 +7,7 @@ import { useNotif } from '../context/NotifContext';
 import { useAuth } from '../context/AuthContext';
 import { useRetainedState } from '../context/PageDraftContext';
 import { courseService } from '../features/courses/services/courseService';
+import { contentService } from '../features/contenidos/services/contentService';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
 import { extractYouTubeId, youtubeEmbedUrl } from '../shared/lib/youtube';
 
@@ -98,31 +100,69 @@ function detectType(name) {
   if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) return 'imagen';
   if (['mp4','webm','mov','avi'].includes(ext)) return 'video';
   if (['mp3','wav','ogg','m4a'].includes(ext)) return 'audio';
-  return 'video';
+  return null;
 }
 
 export default function DocenteContenidos() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [files, setFiles] = useRetainedState(`docente:${user?.id}:files`, []);
-  const { data: courses, loading: coursesLoading, error: coursesError } = useFeatureData(
+  const { data: courses, loading: coursesLoading, error: coursesError, warning: coursesWarning } = useFeatureData(
     () => courseService.list(),
     [user?.id],
+    'courses:list',
   );
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [youtubeTitle, setYoutubeTitle] = useState('');
-  const [youtubeTranscript, setYoutubeTranscript] = useState('');
+  const [storedCourseId, setStoredCourseId] = useRetainedState(`docente:${user?.id}:courseId`, '');
+  const [youtubeUrl, setYoutubeUrl] = useRetainedState(`docente:${user?.id}:youtubeUrl`, '');
+  const [youtubeTitle, setYoutubeTitle] = useRetainedState(`docente:${user?.id}:youtubeTitle`, '');
+  const [youtubeTranscript, setYoutubeTranscript] = useRetainedState(`docente:${user?.id}:youtubeTranscript`, '');
+  const requestedCourseId = searchParams.get('cursoId');
+  const selectedCourseId = courses.some(course => course.id === requestedCourseId)
+    ? requestedCourseId
+    : courses.some(course => course.id === storedCourseId)
+      ? storedCourseId
+    : courses[0]?.id || '';
   const youtubeId = extractYouTubeId(youtubeUrl);
   const [dragging, setDragging] = useState(false);
   const [published, setPublished] = useRetainedState(`docente:${user?.id}:published`, false);
+  const [textTitle, setTextTitle] = useState('');
+  const [textBody, setTextBody] = useState('');
+  const [linkTitle, setLinkTitle] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkDescription, setLinkDescription] = useState('');
+  const [contentBusy, setContentBusy] = useState(false);
+  const [contentError, setContentError] = useState('');
+  const [contentMessage, setContentMessage] = useState('');
   const inputRef = useRef(null);
   const { add: addNotif } = useNotif();
+  const {
+    data: materials,
+    loading: materialsLoading,
+    error: materialsError,
+    warning: materialsWarning,
+    reload: reloadMaterials,
+  } = useFeatureData(
+    () => selectedCourseId
+      ? contentService.listByCourse(selectedCourseId, true)
+      : Promise.resolve({ ok: true, data: [] }),
+    [user?.id, selectedCourseId],
+    'course:materials',
+  );
 
   const totalReqs = files.reduce((a, f) => a + getReqs(f.tipo).length, 0);
   const doneReqs  = files.reduce((a, f) => a + getReqs(f.tipo).filter(r => (f.meta[r] || '').trim()).length, 0);
   const allReady  = totalReqs > 0 && doneReqs === totalReqs;
 
   const addFiles = useCallback((raw) => {
-    const news = Array.from(raw).map(f => ({
+    const candidates = Array.from(raw);
+    const accepted = candidates.filter(file => file.size <= 100 * 1024 * 1024 && detectType(file.name));
+    const errors = [];
+    if (candidates.some(file => file.size > 100 * 1024 * 1024)) errors.push('Cada archivo debe pesar como máximo 100 MB.');
+    if (candidates.some(file => file.size <= 100 * 1024 * 1024 && !detectType(file.name))) {
+      errors.push('Solo se admiten imágenes, videos y audios en formatos compatibles.');
+    }
+    setContentError(errors.join(' '));
+    const news = accepted.map(f => ({
       id: ++_id,
       nombre: f.name,
       tipo: detectType(f.name),
@@ -130,23 +170,166 @@ export default function DocenteContenidos() {
       meta: {},
       rawFile: f,
     }));
+    setPublished(false);
     setFiles(p => [...p, ...news]);
-    announce(`${news.length} archivo(s) agregado(s)`);
-  }, [setFiles]);
+    if (news.length) announce(`${news.length} archivo(s) agregado(s)`);
+  }, [setFiles, setPublished]);
 
   const handleDrop = (e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); };
   const handleUpdate = (id, field, val) => setFiles(p => p.map(f => f.id === id ? { ...f, meta: { ...f.meta, [field]: val } } : f));
   const handleRemove = (id) => { setFiles(p => p.filter(f => f.id !== id)); announce('Archivo eliminado'); };
 
-  const handlePublish = () => {
-    if (youtubeUrl && (!youtubeId || !youtubeTitle.trim() || !youtubeTranscript.trim())) {
-      announce('No se puede publicar: completa el enlace válido, título y transcripción del video.');
+  const handlePublish = async () => {
+    setContentError('');
+    setContentMessage('');
+    if (!selectedCourseId) {
+      setContentError('Selecciona el curso al que pertenece el material.');
       return;
     }
-    if (!allReady) return;
+    const fileWithoutBrowserReference = files.find(file => !file.rawFile);
+    if (fileWithoutBrowserReference) {
+      setContentError(`Vuelve a seleccionar el archivo “${fileWithoutBrowserReference.nombre}”; el navegador no conserva el archivo al regresar a esta pantalla.`);
+      return;
+    }
+    if (files.length === 0) {
+      setContentError('Agrega al menos un archivo para publicarlo.');
+      return;
+    }
+    if (!allReady) {
+      setContentError('Completa todos los requisitos de accesibilidad antes de publicar archivos.');
+      return;
+    }
+
+    setContentBusy(true);
+    const uploadedFileIds = [];
+    for (const file of files) {
+      const result = await contentService.uploadFile(
+        selectedCourseId,
+        user.institucion_id,
+        user.id,
+        file.rawFile,
+        {
+          type: file.tipo,
+          alternativeText: file.meta['Texto alternativo'],
+          subtitles: file.meta['Subtítulos (URL .vtt)'],
+          transcript: file.meta.Transcripción,
+        },
+      );
+      if (!result.ok) {
+        setFiles(current => current.filter(item => !uploadedFileIds.includes(item.id)));
+        setContentError(result.error);
+        setContentBusy(false);
+        return;
+      }
+      uploadedFileIds.push(file.id);
+    }
+    setFiles([]);
     setPublished(true);
+    setContentMessage('Archivos publicados en el curso.');
     addNotif('Contenido publicado exitosamente. Los estudiantes ya pueden acceder.');
     announce('Contenido publicado exitosamente');
+    await reloadMaterials();
+    setContentBusy(false);
+  };
+
+  const createMaterial = async payload => {
+    setContentError('');
+    setContentMessage('');
+    setContentBusy(true);
+    const result = await contentService.create({
+      ...payload,
+      curso_id: selectedCourseId,
+      creado_por: user.id,
+      publicado: true,
+    });
+    setContentBusy(false);
+    if (!result.ok) {
+      setContentError(result.error);
+      return false;
+    }
+    setContentMessage('Material publicado y disponible en el curso.');
+    announce('Material publicado en el curso');
+    await reloadMaterials();
+    return true;
+  };
+
+  const handleCreateText = async event => {
+    event.preventDefault();
+    if (!textTitle.trim() || !textBody.trim()) {
+      setContentError('Escribe un título y el contenido del material.');
+      return;
+    }
+    const created = await createMaterial({
+      tipo: 'texto',
+      titulo: textTitle.trim(),
+      descripcion: textBody.trim(),
+    });
+    if (created) {
+      setTextTitle('');
+      setTextBody('');
+    }
+  };
+
+  const handleCreateLink = async event => {
+    event.preventDefault();
+    if (!linkTitle.trim() || !linkDescription.trim()) {
+      setContentError('Completa el título y la descripción accesible del enlace.');
+      return;
+    }
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(linkUrl);
+    } catch {
+      setContentError('Escribe un enlace válido que comience con https://.');
+      return;
+    }
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      setContentError('El enlace debe usar http o https.');
+      return;
+    }
+    const created = await createMaterial({
+      tipo: 'enlace',
+      titulo: linkTitle.trim(),
+      descripcion: linkDescription.trim(),
+      texto_alternativo: linkDescription.trim(),
+      url: parsedUrl.toString(),
+    });
+    if (created) {
+      setLinkTitle('');
+      setLinkUrl('');
+      setLinkDescription('');
+    }
+  };
+
+  const handleCreateYouTube = async () => {
+    if (!youtubeId || !youtubeTitle.trim() || !youtubeTranscript.trim()) {
+      setContentError('Completa el enlace válido, el título y la transcripción del video.');
+      return;
+    }
+    const created = await createMaterial({
+      tipo: 'youtube',
+      titulo: youtubeTitle.trim(),
+      descripcion: youtubeTranscript.trim(),
+      transcripcion: youtubeTranscript.trim(),
+      url: youtubeUrl.trim(),
+    });
+    if (created) {
+      setYoutubeUrl('');
+      setYoutubeTitle('');
+      setYoutubeTranscript('');
+    }
+  };
+
+  const handleRemoveMaterial = async material => {
+    setContentError('');
+    setContentMessage('');
+    const result = await contentService.remove(material.id, material.ruta_storage);
+    if (!result.ok) {
+      setContentError(result.error);
+      return;
+    }
+    setContentMessage('Material eliminado del curso.');
+    await reloadMaterials();
   };
 
   return (
@@ -172,18 +355,21 @@ export default function DocenteContenidos() {
             <button
               className="btn btn-primary"
               onClick={handlePublish}
-              disabled={!allReady}
-              aria-disabled={!allReady}
-              aria-label={allReady ? 'Publicar contenido' : `Publicar deshabilitado: faltan ${totalReqs - doneReqs} requisitos`}
+              disabled={!allReady || contentBusy || files.length === 0 || !selectedCourseId}
+              aria-disabled={!allReady || files.length === 0 || !selectedCourseId}
+              aria-label={allReady ? 'Publicar archivos en el curso' : `Publicar deshabilitado: faltan ${totalReqs - doneReqs} requisitos`}
             >
               <Send size={16} aria-hidden="true" />
-              {published ? '¡Publicado!' : 'Publicar'}
+              {contentBusy ? 'Publicando…' : published ? '¡Publicado!' : 'Publicar archivos'}
             </button>
           </div>
         </div>
 
         {coursesLoading && <div className="card" role="status" aria-live="polite" style={{ marginBottom: 20 }}>Cargando cursos asignados…</div>}
         {coursesError && <div className="alert alert-error" role="alert" style={{ marginBottom: 20 }}>{coursesError}</div>}
+        {coursesWarning && <div className="alert alert-warn" role="status" style={{ marginBottom: 20 }}>{coursesWarning}</div>}
+        {contentError && <div className="alert alert-error" role="alert" style={{ marginBottom: 20 }}>{contentError}</div>}
+        {contentMessage && <div className="alert alert-success" role="status" style={{ marginBottom: 20 }}>{contentMessage}</div>}
         {!coursesLoading && !coursesError && courses.length === 0 && (
           <div className="empty-state" style={{ marginBottom: 20 }}>
             <p style={{ fontWeight: 700 }}>No tienes cursos asignados</p>
@@ -194,10 +380,59 @@ export default function DocenteContenidos() {
           <>
             <label className="form-group" style={{ display: 'block', marginBottom: 20 }}>
               <span className="form-label">Curso</span>
-              <select className="form-input" aria-label="Seleccionar curso">
+              <select
+                className="form-input"
+                aria-label="Seleccionar curso"
+                value={selectedCourseId}
+                onChange={event => {
+                  const courseId = event.target.value;
+                  setStoredCourseId(courseId);
+                  setSearchParams(previous => {
+                    const next = new URLSearchParams(previous);
+                    next.set('cursoId', courseId);
+                    return next;
+                  }, { replace: true });
+                }}
+              >
                 {courses.map(course => <option key={course.id} value={course.id}>{course.titulo}</option>)}
               </select>
             </label>
+            <section className="card" aria-labelledby="text-material-heading" style={{ marginBottom: 20 }}>
+              <h2 id="text-material-heading" style={{ fontWeight: 800, marginBottom: 8 }}>Escribir material</h2>
+              <p style={{ color: 'var(--text-sec)', marginBottom: 16 }}>Publica explicaciones, lecturas o instrucciones directamente dentro del curso.</p>
+              <form onSubmit={handleCreateText}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="text-material-title">Título</label>
+                  <input id="text-material-title" className="form-input" maxLength={200} required value={textTitle} onChange={event => setTextTitle(event.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="text-material-body">Contenido</label>
+                  <textarea id="text-material-body" className="form-input" rows={6} required value={textBody} onChange={event => setTextBody(event.target.value)} placeholder="Escribe aquí la explicación o lectura para tus estudiantes." />
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={contentBusy || !selectedCourseId}>Publicar texto</button>
+              </form>
+            </section>
+
+            <section className="card" aria-labelledby="link-material-heading" style={{ marginBottom: 20 }}>
+              <h2 id="link-material-heading" style={{ fontWeight: 800, marginBottom: 8 }}>Agregar un enlace</h2>
+              <p style={{ color: 'var(--text-sec)', marginBottom: 16 }}>Comparte lecturas, recursos externos o herramientas en línea.</p>
+              <form onSubmit={handleCreateLink}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="link-material-title">Título del recurso</label>
+                  <input id="link-material-title" className="form-input" maxLength={200} required value={linkTitle} onChange={event => setLinkTitle(event.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="link-material-url">URL del recurso</label>
+                  <input id="link-material-url" type="url" className="form-input" required value={linkUrl} onChange={event => setLinkUrl(event.target.value)} placeholder="https://…" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="link-material-description">Descripción accesible</label>
+                  <textarea id="link-material-description" className="form-input" rows={2} required value={linkDescription} onChange={event => setLinkDescription(event.target.value)} placeholder="Indica qué encontrará el estudiante al abrir el enlace." />
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={contentBusy || !selectedCourseId}>Publicar enlace</button>
+              </form>
+            </section>
+
             <section className="card" aria-labelledby="youtube-title" style={{ marginBottom: 20 }}>
               <h2 id="youtube-title" style={{ fontWeight: 800, marginBottom: 14 }}>Enlace de YouTube</h2>
               <div className="form-group">
@@ -226,6 +461,41 @@ export default function DocenteContenidos() {
                   <a href={youtubeUrl} target="_blank" rel="noreferrer" className="btn btn-secondary" style={{ marginTop: 10 }}>Abrir en YouTube</a>
                 </div>
               )}
+              <button type="button" className="btn btn-primary" disabled={contentBusy || !selectedCourseId} onClick={handleCreateYouTube} style={{ marginTop: 14 }}>
+                {contentBusy ? 'Publicando…' : 'Publicar video en el curso'}
+              </button>
+            </section>
+
+            <section className="card" aria-labelledby="course-materials-heading" style={{ marginBottom: 20 }}>
+              <h2 id="course-materials-heading" style={{ fontWeight: 800, marginBottom: 14 }}>Materiales de este curso</h2>
+              {materialsLoading && <p role="status">Cargando materiales…</p>}
+              {materialsError && <p role="alert" className="alert alert-error">{materialsError}</p>}
+              {materialsWarning && <p role="status" className="alert alert-warn">{materialsWarning}</p>}
+              {!materialsLoading && !materialsError && materials.length === 0 && (
+                <p style={{ color: 'var(--text-sec)' }}>Todavía no se ha publicado material para este curso.</p>
+              )}
+              {!materialsLoading && materials.length > 0 && (
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {materials.map(material => (
+                    <article key={material.id} className="content-material-card">
+                      <div>
+                        <span className="chip chip-purple">{material.tipo}</span>
+                        <h3 style={{ fontWeight: 800, marginTop: 8 }}>{material.titulo}</h3>
+                        {material.descripcion && <p style={{ color: 'var(--text-sec)', marginTop: 5, whiteSpace: 'pre-wrap' }}>{material.descripcion}</p>}
+                        {(material.url || material.signed_url) && (
+                          <a className="btn btn-secondary" href={material.url || material.signed_url} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
+                            Abrir recurso
+                          </a>
+                        )}
+                        {material.publicado === false && <span className="chip chip-warn" style={{ marginTop: 8 }}>Borrador</span>}
+                      </div>
+                      <button type="button" className="btn btn-ghost" disabled={contentBusy} onClick={() => handleRemoveMaterial(material)} aria-label={`Eliminar ${material.titulo}`} style={{ color: 'var(--error)' }}>
+                        Eliminar
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}
@@ -233,7 +503,7 @@ export default function DocenteContenidos() {
         {published && (
           <div role="alert" className="alert alert-success" style={{ marginBottom: 20 }}>
             <CheckCircle size={18} aria-hidden="true" />
-            Contenido publicado exitosamente. Los estudiantes ya pueden acceder.
+            Los archivos publicados quedaron guardados en el curso.
           </div>
         )}
 

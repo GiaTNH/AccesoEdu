@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlignLeft, CheckCircle, ChevronLeft, ChevronRight, Circle, Clock, FileText, List } from 'lucide-react';
 import { AppLayout, announce } from '../components/AppLayout';
@@ -6,7 +6,11 @@ import { AudioPlayer } from '../components/AudioPlayer';
 import { VideoPlayer } from '../components/VideoPlayer';
 import { useAccessibility } from '../context/AccessibilityContext';
 import { useProgress } from '../context/ProgressContext';
+import { useAuth } from '../context/AuthContext';
+import { useRetainedState } from '../context/PageDraftContext';
 import { courseService } from '../features/courses/services/courseService';
+import { contentService } from '../features/contenidos/services/contentService';
+import { youtubeEmbedUrl } from '../shared/lib/youtube';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
 
 export default function Leccion() {
@@ -14,15 +18,27 @@ export default function Leccion() {
   const navigate = useNavigate();
   const { prefs } = useAccessibility();
   const { markLesson, getProgress } = useProgress();
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [showTranscript, setShowTranscript] = useState(false);
+  const { user } = useAuth();
+  const lessonDraftKey = `leccion:${user?.id}:${cursoId}`;
+  const [currentIndex, setCurrentIndex] = useRetainedState(`${lessonDraftKey}:index`, 0);
+  const [showTranscript, setShowTranscript] = useRetainedState(`${lessonDraftKey}:transcript`, false);
   const headingRef = useRef(null);
-  const { data: course, loading, error } = useFeatureData(
+  const { data: course, loading, error, warning } = useFeatureData(
     async () => {
       const result = await courseService.get(cursoId);
       return result.ok ? { ok: true, data: result.data ? [result.data] : [] } : result;
     },
-    [cursoId],
+    [user?.id, cursoId],
+    'course:detail',
+  );
+  const {
+    data: materials,
+    loading: materialsLoading,
+    error: materialsError,
+  } = useFeatureData(
+    () => contentService.listByCourse(cursoId),
+    [user?.id, cursoId],
+    'course:materials',
   );
 
   const courseData = course[0];
@@ -54,6 +70,7 @@ export default function Leccion() {
     <AppLayout>
       {loading && <div className="card" role="status" aria-live="polite">Cargando lección…</div>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {warning && <div className="alert alert-warn" role="status">{warning}</div>}
       {!loading && !error && !courseData && (
         <div className="empty-state">
           <p style={{ fontWeight: 700 }}>No tienes acceso a esta lección</p>
@@ -102,6 +119,59 @@ export default function Leccion() {
                 </div>
               )}
             </article>
+
+            <section className="card" aria-labelledby="course-materials-title" style={{ marginBottom: 16 }}>
+              <h2 id="course-materials-title" style={{ fontWeight: 800, marginBottom: 14 }}>Material complementario</h2>
+              {materialsLoading && <p role="status" style={{ color: 'var(--text-sec)' }}>Cargando materiales…</p>}
+              {materialsError && <p role="alert" className="alert alert-error">{materialsError}</p>}
+              {!materialsLoading && !materialsError && materials.length === 0 && (
+                <p style={{ color: 'var(--text-sec)' }}>El docente todavía no ha publicado materiales complementarios.</p>
+              )}
+              {!materialsLoading && !materialsError && materials.length > 0 && (
+                <div style={{ display: 'grid', gap: 16 }}>
+                  {materials.map(material => (
+                    <article key={material.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                      <span className="chip chip-purple">{material.tipo}</span>
+                      <h3 style={{ fontWeight: 800, marginTop: 8 }}>{material.titulo}</h3>
+                      {material.tipo === 'texto' && (
+                        <div style={{ lineHeight: 1.8, marginTop: 8, whiteSpace: 'pre-wrap' }}>{material.descripcion}</div>
+                      )}
+                      {material.tipo === 'imagen' && material.signed_url && (
+                        <img src={material.signed_url} alt={material.texto_alternativo || material.titulo} style={{ display: 'block', maxWidth: '100%', maxHeight: 520, borderRadius: 12, marginTop: 10 }} />
+                      )}
+                      {material.tipo === 'audio' && material.signed_url && (
+                        <audio controls preload="none" src={material.signed_url} aria-label={material.titulo} style={{ display: 'block', width: '100%', marginTop: 10 }} />
+                      )}
+                      {material.tipo === 'video' && material.signed_url && (
+                        <video controls preload="metadata" src={material.signed_url} aria-label={material.titulo} style={{ display: 'block', width: '100%', maxHeight: 520, borderRadius: 12, marginTop: 10 }}>
+                          {material.subtitulos_url && <track kind="captions" src={material.subtitulos_url} srcLang="es" label="Español" default />}
+                        </video>
+                      )}
+                      {material.tipo === 'youtube' && material.url && (
+                        <iframe
+                          src={youtubeEmbedUrl(material.url)}
+                          title={material.titulo}
+                          allowFullScreen
+                          style={{ width: '100%', maxWidth: 720, aspectRatio: '16 / 9', border: 0, borderRadius: 12, marginTop: 10 }}
+                        />
+                      )}
+                      {material.tipo === 'enlace' && material.url && (
+                        <a className="btn btn-secondary" href={material.url} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
+                          {material.texto_alternativo || 'Abrir recurso'}
+                        </a>
+                      )}
+                      {material.tipo !== 'texto' && material.descripcion && <p style={{ marginTop: 8, whiteSpace: 'pre-wrap', color: 'var(--text-sec)' }}>{material.descripcion}</p>}
+                      {material.transcripcion && (
+                        <details style={{ marginTop: 10 }}>
+                          <summary style={{ cursor: 'pointer', fontWeight: 700, minHeight: 40 }}>Ver transcripción</summary>
+                          <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.7 }}>{material.transcripcion}</p>
+                        </details>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               <button className="btn btn-secondary" onClick={() => goTo(currentIndex - 1)} disabled={currentIndex === 0}><ChevronLeft size={16} aria-hidden="true" /> Anterior</button>

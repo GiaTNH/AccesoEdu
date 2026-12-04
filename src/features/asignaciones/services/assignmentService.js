@@ -25,7 +25,7 @@ export const assignmentService = {
     if (!supabase) return { ok: false, error: 'El servicio no está configurado.' };
     const { data, error } = await supabase
       .from('usuarios')
-      .select('id,nombre,email,activo')
+      .select('id,nombre,activo')
       .eq('rol', 'docente')
       .eq('activo', true)
       .order('nombre');
@@ -36,7 +36,7 @@ export const assignmentService = {
     if (!supabase) return { ok: false, error: 'El servicio no está configurado.' };
     const { data, error } = await supabase
       .from('usuarios')
-      .select('id,nombre,email,activo')
+      .select('id,nombre,activo')
       .eq('rol', 'estudiante')
       .eq('activo', true)
       .order('nombre');

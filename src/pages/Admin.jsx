@@ -1,36 +1,47 @@
-import { useState, useRef, useEffect } from 'react';
-import { Users, UserPlus, Edit2, UserX, CheckCircle, XCircle, GraduationCap, BookOpen, TrendingUp, Shield, X, Save } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Users, UserPlus, Edit2, UserX, CheckCircle, XCircle, GraduationCap,
+  BookOpen, TrendingUp, Shield, X, Save,
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useNotif } from '../context/NotifContext';
+import { useAuth } from '../context/AuthContext';
+import { useRetainedState } from '../context/PageDraftContext';
+import { supabase } from '../lib/supabase';
+import { useFeatureData } from '../shared/hooks/useFeatureData';
 
-const fadeUp  = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } };
-const stagger = { show: { transition: { staggerChildren: 0.07 } } };
-
-const PLAN = { nombre: 'Enterprise · demo', total: 150 };
-
-const INIT_USERS = [
-  { id: 1, nombre: 'Ana García López',    email: 'ana@uni-nacional.edu',    rol: 'estudiante', activo: true,  creado: '12 Mar 2024' },
-  { id: 2, nombre: 'Prof. Carlos Mendoza',email: 'carlos@uni-nacional.edu', rol: 'docente',    activo: true,  creado: '01 Ene 2024' },
-  { id: 3, nombre: 'Dirección de ejemplo', email: 'admin@uni-nacional.edu',  rol: 'admin',      activo: true,  creado: '01 Ene 2024' },
-  { id: 4, nombre: 'María Torres Vega',   email: 'maria@uni-nacional.edu',  rol: 'estudiante', activo: true,  creado: '20 Mar 2024' },
-  { id: 5, nombre: 'Jorge Ramírez',       email: 'jorge@uni-nacional.edu',  rol: 'estudiante', activo: false, creado: '05 Feb 2024' },
-  { id: 6, nombre: 'Dra. Lucía Flores',   email: 'lucia@uni-nacional.edu',  rol: 'docente',    activo: true,  creado: '15 Ene 2024' },
-  { id: 7, nombre: 'Pedro Castillo',      email: 'pedro@uni-nacional.edu',  rol: 'estudiante', activo: true,  creado: '28 Mar 2024' },
-];
-
-const ROL_CFG = {
-  admin:      { icon: Shield,       label: 'Dirección',  color: 'var(--purple)', bg: 'var(--lilac)' },
-  docente:    { icon: GraduationCap,label: 'Docente',    color: 'var(--teal)',   bg: '#E0F4F4' },
-  estudiante: { icon: BookOpen,     label: 'Estudiante', color: 'var(--warn)',   bg: 'var(--warn-bg)' },
+const PLAN_LIMITS = { basico: 30, profesional: 150, enterprise: 500 };
+const PLAN_NAMES = { basico: 'Básico', profesional: 'Profesional', enterprise: 'Enterprise' };
+const ROLES = {
+  admin: { icon: Shield, label: 'Dirección', color: 'var(--purple)', bg: 'var(--lilac)' },
+  docente: { icon: GraduationCap, label: 'Docente', color: 'var(--teal)', bg: '#E0F4F4' },
+  estudiante: { icon: BookOpen, label: 'Estudiante', color: 'var(--warn)', bg: 'var(--warn-bg)' },
 };
 
+async function getFunctionErrorMessage(error, fallback) {
+  const response = error?.context;
+  if (response && typeof response.clone === 'function') {
+    try {
+      const body = await response.clone().json();
+      if (typeof body?.error === 'string') return body.error;
+      if (typeof body?.message === 'string') return body.message;
+    } catch {
+      return `La Edge Function respondió con HTTP ${response.status}, pero no se pudo leer el detalle.`;
+    }
+  }
+  return error?.message || fallback;
+}
+
 function Avatar({ nombre, size = 36 }) {
-  const initials = nombre.split(' ').slice(0, 2).map(n => n[0]).join('');
-  const palette = ['#4B2A78','#0E7C7B','#8A5300','#17703F'];
-  const bg = palette[nombre.charCodeAt(0) % palette.length];
+  const initials = nombre.split(' ').slice(0, 2).map(part => part[0]).join('');
+  const palette = ['#4B2A78', '#0E7C7B', '#8A5300', '#17703F'];
+  const bg = palette[(nombre.charCodeAt(0) || 0) % palette.length];
   return (
-    <div style={{ width: size, height: size, borderRadius: '50%', background: bg, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: size * 0.33, flexShrink: 0 }} aria-hidden="true">
+    <div
+      style={{ width: size, height: size, borderRadius: '50%', background: bg, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: size * 0.33, flexShrink: 0 }}
+      aria-hidden="true"
+    >
       {initials}
     </div>
   );
@@ -55,19 +66,15 @@ function Modal({ title, onClose, children }) {
       onClose();
       return;
     }
-
     if (event.key !== 'Tab') return;
 
-    const focusableItems = Array.from(
-      dialogRef.current?.querySelectorAll(
-        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      ) || []
-    );
+    const focusableItems = Array.from(dialogRef.current?.querySelectorAll(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    ) || []);
     if (focusableItems.length === 0) {
       event.preventDefault();
       return;
     }
-
     const first = focusableItems[0];
     const last = focusableItems[focusableItems.length - 1];
     if (!dialogRef.current?.contains(document.activeElement)) {
@@ -84,22 +91,30 @@ function Modal({ title, onClose, children }) {
 
   return (
     <motion.div
-      role="dialog" aria-modal="true" aria-labelledby="modal-title"
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 300, padding: 16 }}
-      onClick={e => e.target === e.currentTarget && onClose()}
+      onClick={event => event.target === event.currentTarget && onClose()}
       onKeyDown={handleKeyDown}
     >
       <motion.div
         ref={dialogRef}
         className="card"
         style={{ width: '100%', maxWidth: 460 }}
-        initial={{ scale: 0.94, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.94, y: 20 }}
+        initial={{ scale: 0.94, y: 20 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.94, y: 20 }}
         transition={{ type: 'spring', stiffness: 340, damping: 28 }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <h2 id="modal-title" style={{ fontWeight: 800, fontSize: '1.25rem' }}>{title}</h2>
-          <button className="btn btn-icon" onClick={onClose} aria-label="Cerrar modal" ref={firstRef}><X size={16} aria-hidden="true" /></button>
+          <button className="btn btn-icon" onClick={onClose} aria-label="Cerrar ventana" ref={firstRef}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
         {children}
       </motion.div>
@@ -107,100 +122,196 @@ function Modal({ title, onClose, children }) {
   );
 }
 
-function UserFormFields({ form, setForm }) {
-  return (
-    <>
-      {[{ id: 'f-nombre', label: 'Nombre completo', type: 'text', key: 'nombre', ph: 'Nombre Apellido' }, { id: 'f-email', label: 'Correo electrónico', type: 'email', key: 'email', ph: 'correo@institucion.edu' }].map(f => (
-        <div key={f.id} className="form-group">
-          <label htmlFor={f.id} className="form-label">{f.label}</label>
-          <input id={f.id} type={f.type} required value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} placeholder={f.ph} className="form-input" />
-        </div>
-      ))}
-      <div className="form-group">
-        <label htmlFor="f-rol" className="form-label">Rol</label>
-        <select id="f-rol" value={form.rol} onChange={e => setForm(p => ({ ...p, rol: e.target.value }))} className="form-input">
-          <option value="estudiante">Estudiante</option>
-          <option value="docente">Docente</option>
-        </select>
-      </div>
-    </>
-  );
+function formatDate(value) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
 }
 
 export default function Admin() {
-  const [usuarios, setUsuarios] = useState(INIT_USERS);
-  const [filterRol, setFilterRol] = useState('estudiante');
-  const [showAdd, setShowAdd] = useState(false);
-  const [editUser, setEditUser] = useState(null);
-  const [form, setForm] = useState({ nombre: '', email: '', rol: 'estudiante' });
+  const { user } = useAuth();
   const { add: addNotif } = useNotif();
+  const [filterRole, setFilterRole] = useRetainedState(`admin:${user.id}:filterRole`, 'todos');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [showAdd, setShowAdd] = useRetainedState(`admin:${user.id}:showAdd`, false);
+  const [editingUser, setEditingUser] = useRetainedState(`admin:${user.id}:editingUser`, null);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [confirmTemporaryPassword, setConfirmTemporaryPassword] = useState('');
+  const [form, setForm] = useRetainedState(`admin:${user.id}:form`, {
+    nombre: '', email: '', rol: 'estudiante', mode: 'invite',
+  });
 
-  const activos = usuarios.filter(u => u.activo).length;
-  const usoPct = Math.round((activos / PLAN.total) * 100);
-  const filtered = usuarios.filter(u => u.rol === filterRol);
+  const loadAdminData = useCallback(async () => {
+    if (!supabase) return { ok: false, error: 'El servicio de autenticación no está configurado.' };
+    const [{ data, error }, institutionResult] = await Promise.all([
+      supabase.functions.invoke('crear-usuario', { body: { action: 'list' } }),
+      supabase.from('instituciones')
+        .select('nombre, plan, max_usuarios')
+        .eq('id', user.institucion_id)
+        .maybeSingle(),
+    ]);
 
-  const toggleActive = (u) => {
-    // Respetar límite del plan al activar
-    if (!u.activo && activos >= PLAN.total) {
-      announce('Límite del plan alcanzado. No se pueden activar más usuarios.');
-      addNotif('⚠️ Límite del plan alcanzado. Renueva para agregar más usuarios.');
-      return;
+    if (error || !Array.isArray(data?.users)) {
+      return { ok: false, error: data?.error || (error
+        ? await getFunctionErrorMessage(error, 'No se pudo cargar la lista de usuarios.')
+        : 'No se pudo cargar la lista de usuarios.') };
     }
-    setUsuarios(prev => prev.map(x => x.id === u.id ? { ...x, activo: !x.activo } : x));
-    announce(`Usuario ${u.nombre} ${u.activo ? 'desactivado' : 'activado'}`);
-    addNotif(`Usuario ${u.nombre} ${u.activo ? 'desactivado' : 'activado'}`);
+    if (institutionResult.error) {
+      return { ok: false, error: 'No se pudo cargar la información de la institución.' };
+    }
+
+    return {
+      ok: true,
+      data: { users: data.users, institution: institutionResult.data },
+    };
+  }, [user.institucion_id]);
+
+  const {
+    data: adminData,
+    loading,
+    error: loadError,
+    warning: loadWarning,
+    reload: loadUsers,
+  } = useFeatureData(loadAdminData, [user.id, user.institucion_id], 'admin:directory');
+  const users = adminData?.users || [];
+  const institution = adminData?.institution || null;
+
+  const activeUsers = users.filter(account => account.activo).length;
+  const maxUsers = institution?.max_usuarios || PLAN_LIMITS[institution?.plan] || 0;
+  const usagePercent = maxUsers ? Math.min(100, Math.round((activeUsers / maxUsers) * 100)) : 0;
+  const filteredUsers = users.filter(account => filterRole === 'todos' || account.rol === filterRole);
+
+  const resetForm = () => {
+    setForm({ nombre: '', email: '', rol: 'estudiante', mode: 'invite' });
+    setTemporaryPassword('');
+    setConfirmTemporaryPassword('');
   };
 
-  const openEdit = (u) => { setEditUser(u); setForm({ nombre: u.nombre, email: u.email, rol: u.rol }); };
-
-  const handleSaveEdit = (e) => {
-    e.preventDefault();
-    setUsuarios(prev => prev.map(u => u.id === editUser.id ? { ...u, ...form } : u));
-    announce(`Usuario ${form.nombre} actualizado`);
-    addNotif(`Usuario ${form.nombre} actualizado correctamente`);
-    setEditUser(null);
-  };
-
-  const handleAddUser = (e) => {
-    e.preventDefault();
-    if (!form.nombre || !form.email) return;
-    if (activos >= PLAN.total) {
-      announce('Límite del plan alcanzado.');
-      addNotif('⚠️ Límite del plan alcanzado. No se pueden agregar más usuarios activos.');
+  const handleCreate = async event => {
+    event.preventDefault();
+    setActionError('');
+    setStatusMessage('');
+    if (!form.nombre.trim() || !form.email.trim()) {
+      setActionError('Completa el nombre y el correo electrónico.');
       return;
     }
-    const nuevo = { id: Date.now(), ...form, activo: true, creado: new Date().toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) };
-    setUsuarios(prev => [...prev, nuevo]);
-    announce(`Usuario ${form.nombre} creado`);
-    addNotif(`Nuevo usuario creado: ${form.nombre}`);
-    setForm({ nombre: '', email: '', rol: 'estudiante' });
+    if (form.mode === 'temporary' && temporaryPassword.length < 12) {
+      setActionError('La contraseña temporal debe tener al menos 12 caracteres.');
+      return;
+    }
+    if (form.mode === 'temporary' && temporaryPassword !== confirmTemporaryPassword) {
+      setActionError('Las contraseñas temporales no coinciden.');
+      return;
+    }
+
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke('crear-usuario', {
+      body: {
+        action: 'create',
+        mode: form.mode,
+        nombre: form.nombre.trim(),
+        email: form.email.trim().toLowerCase(),
+        rol: form.rol,
+        ...(form.mode === 'temporary' ? { password: temporaryPassword } : {}),
+      },
+    });
+    setBusy(false);
+    if (error || !data?.id) {
+      setActionError(data?.error || (error
+        ? await getFunctionErrorMessage(error, 'No se pudo crear el usuario.')
+        : 'No se pudo crear el usuario.'));
+      return;
+    }
+
+    const message = form.mode === 'invite'
+      ? `Invitación enviada a ${form.email.trim()}.`
+      : `Usuario creado. Comparte la contraseña temporal de forma segura; deberá cambiarla al iniciar sesión.`;
+    setStatusMessage(message);
+    announce(message);
+    addNotif(message);
     setShowAdd(false);
+    resetForm();
+    await loadUsers();
   };
 
-  const STATS = [
-    { icon: Users,        label: 'Total usuarios',    value: usuarios.length,                    color: 'var(--purple)', bg: 'var(--lilac)' },
-    { icon: BookOpen,     label: 'Estudiantes activos',value: usuarios.filter(u => u.rol === 'estudiante' && u.activo).length, color: 'var(--teal)', bg: '#E0F4F4' },
-    { icon: GraduationCap,label: 'Docentes',           value: usuarios.filter(u => u.rol === 'docente').length,               color: 'var(--warn)', bg: 'var(--warn-bg)' },
-    { icon: TrendingUp,   label: 'Usuarios activos',   value: activos,                            color: 'var(--success)', bg: 'var(--success-bg)' },
+  const handleUpdate = async (target, changes) => {
+    setBusy(true);
+    setActionError('');
+    setStatusMessage('');
+    const { data, error } = await supabase.functions.invoke('crear-usuario', {
+      body: { action: 'update', userId: target.id, ...changes },
+    });
+    setBusy(false);
+    if (error || !data?.ok) {
+      setActionError(data?.error || (error
+        ? await getFunctionErrorMessage(error, 'No se pudo actualizar el usuario.')
+        : 'No se pudo actualizar el usuario.'));
+      return false;
+    }
+    const message = `Se actualizaron los datos de ${target.nombre}.`;
+    setStatusMessage(message);
+    announce(message);
+    addNotif(message);
+    setEditingUser(null);
+    await loadUsers();
+    return true;
+  };
+
+  const saveRole = async event => {
+    event.preventDefault();
+    if (editingUser && form.rol !== editingUser.rol) {
+      await handleUpdate(editingUser, { rol: form.rol });
+    }
+  };
+
+  const toggleActive = async target => {
+    await handleUpdate(target, { activo: !target.activo });
+  };
+
+  const stats = [
+    { icon: Users, label: 'Total de usuarios', value: users.length, color: 'var(--purple)', bg: 'var(--lilac)' },
+    { icon: BookOpen, label: 'Estudiantes activos', value: users.filter(account => account.rol === 'estudiante' && account.activo).length, color: 'var(--teal)', bg: '#E0F4F4' },
+    { icon: GraduationCap, label: 'Docentes', value: users.filter(account => account.rol === 'docente').length, color: 'var(--warn)', bg: 'var(--warn-bg)' },
+    { icon: TrendingUp, label: 'Usuarios activos', value: activeUsers, color: 'var(--success)', bg: 'var(--success-bg)' },
   ];
 
   return (
     <AppLayout>
       <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-        {/* Cabecera */}
-        <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}
+        >
           <div>
             <h1 id="page-heading" tabIndex={-1} style={{ fontSize: '1.6875rem', fontWeight: 800, marginBottom: 4, outline: 'none' }}>
-              Panel de Dirección
+              Usuarios y roles
             </h1>
-            <p style={{ color: 'var(--text-sec)', fontSize: '0.9375rem' }}>Universidad Nacional · Multi-tenant</p>
+            <p style={{ color: 'var(--text-sec)', fontSize: '0.9375rem' }}>
+              Gestiona las cuentas y el acceso de {institution?.nombre || user.institucion || 'tu institución'}.
+            </p>
           </div>
-          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn btn-primary" onClick={() => { setForm({ nombre: '', email: '', rol: 'estudiante' }); setShowAdd(true); }} aria-label="Agregar nuevo usuario">
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            className="btn btn-primary"
+            onClick={() => { resetForm(); setActionError(''); setShowAdd(true); }}
+            aria-label="Agregar nuevo usuario"
+          >
             <UserPlus size={16} aria-hidden="true" /> Nuevo usuario
           </motion.button>
         </motion.div>
 
-        {/* Tarjeta del plan */}
+        {(loadError || actionError) && (
+          <div role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 20 }}>
+            {actionError || loadError}
+          </div>
+        )}
+        {loadWarning && <div role="status" className="alert alert-warn" style={{ marginBottom: 20 }}>{loadWarning}</div>}
+        {statusMessage && <p role="status" aria-live="polite" className="alert alert-success" style={{ marginBottom: 20 }}>{statusMessage}</p>}
+
         <div className="card" style={{ marginBottom: 24, background: 'linear-gradient(135deg, #2E1A4F, #4B2A78)', color: '#fff', border: 'none' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -208,35 +319,43 @@ export default function Admin() {
                 <Users size={22} aria-hidden="true" />
               </div>
               <div>
-                <p style={{ opacity: 0.7, fontSize: '0.8rem', marginBottom: 2 }}>Capacidad institucional</p>
-                <p style={{ fontWeight: 800, fontSize: '1.1rem' }}>{PLAN.nombre}</p>
+                <p style={{ opacity: 0.85, fontSize: '0.8rem', marginBottom: 2 }}>Capacidad institucional</p>
+                <p style={{ fontWeight: 800, fontSize: '1.1rem' }}>
+                  {PLAN_NAMES[institution?.plan] || 'Plan'} · {maxUsers || '—'} usuarios
+                </p>
               </div>
             </div>
             <div style={{ flex: 1, maxWidth: 320 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: '0.875rem', opacity: 0.85 }}>Usuarios activos</span>
-                <span style={{ fontWeight: 800 }}>{activos} / {PLAN.total}</span>
+                <span style={{ fontSize: '0.875rem', opacity: 0.9 }}>Usuarios activos</span>
+                <span style={{ fontWeight: 800 }}>{activeUsers} / {maxUsers || '—'}</span>
               </div>
-              <div style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 4, height: 8, overflow: 'hidden' }} role="progressbar" aria-valuenow={activos} aria-valuemin={0} aria-valuemax={PLAN.total} aria-label={`${activos} de ${PLAN.total} usuarios activos`}>
-                <div style={{ width: `${usoPct}%`, height: '100%', background: '#FFB400', borderRadius: 4, transition: 'width 0.4s' }} />
+              <div
+                style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 4, height: 8, overflow: 'hidden' }}
+                role="progressbar"
+                aria-valuenow={activeUsers}
+                aria-valuemin={0}
+                aria-valuemax={maxUsers || 1}
+                aria-label={`${activeUsers} de ${maxUsers || 'sin límite visible'} usuarios activos`}
+              >
+                <div style={{ width: `${usagePercent}%`, height: '100%', background: '#FFB400', borderRadius: 4, transition: 'width 0.4s' }} />
               </div>
-              <p style={{ fontSize: '0.75rem', opacity: 0.7, marginTop: 6 }}>Límite ilustrativo. La facturación no está integrada en esta versión local.</p>
             </div>
           </div>
         </div>
 
-        <div role="note" className="alert alert-warn" style={{ marginBottom: 20 }}>
-          <Users size={17} aria-hidden="true" />
-          Datos de demostración: los cambios de usuarios solo viven en esta sesión y aún no se guardan en PostgreSQL.
-        </div>
-
-        {/* Estadísticas */}
-        <motion.div variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 16, marginBottom: 24 }}>
-          {STATS.map(({ icon: Icon, label, value, color, bg }) => (
-            <motion.div key={label} variants={fadeUp} className="stat-card">
-              <div className="stat-icon" style={{ background: bg }}>
-                <Icon size={20} color={color} aria-hidden="true" />
-              </div>
+        <motion.div
+          initial="hidden"
+          animate="show"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 16, marginBottom: 24 }}
+        >
+          {stats.map(({ icon: Icon, label, value, color, bg }) => (
+            <motion.div
+              key={label}
+              className="stat-card stat-card--pattern"
+              style={{ '--stat-accent': color, '--stat-wash': bg }}
+            >
+              <div className="stat-icon" style={{ background: bg }}><Icon size={20} color={color} aria-hidden="true" /></div>
               <div>
                 <p style={{ fontSize: '1.5rem', fontWeight: 800, lineHeight: 1 }}>{value}</p>
                 <p style={{ fontSize: '0.75rem', color: 'var(--text-sec)', marginTop: 3 }}>{label}</p>
@@ -245,65 +364,87 @@ export default function Admin() {
           ))}
         </motion.div>
 
-        {/* Tabla */}
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '18px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <h2 style={{ fontWeight: 700, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Users size={16} color="var(--purple)" aria-hidden="true" /> Usuarios de la institución
             </h2>
-            <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="Filtrar por rol">
-              {['estudiante', 'docente', 'admin'].map(r => (
-                <button key={r} onClick={() => setFilterRol(r)} className={filterRol === r ? 'btn btn-primary' : 'btn btn-secondary'} style={{ padding: '6px 14px', fontSize: '0.8rem' }} aria-pressed={filterRol === r}>
-                  {ROL_CFG[r].label === 'Dirección' ? 'Dirección' : ROL_CFG[r].label}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Filtrar usuarios por rol">
+              {['todos', ...Object.keys(ROLES)].map(role => (
+                <button
+                  key={role}
+                  onClick={() => setFilterRole(role)}
+                  className={filterRole === role ? 'btn btn-primary' : 'btn btn-secondary'}
+                  style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+                  aria-pressed={filterRole === role}
+                >
+                  {role === 'todos' ? 'Todos' : ROLES[role].label}
                 </button>
               ))}
             </div>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Lista de usuarios de la institución">
+            <table style={{ width: '100%', borderCollapse: 'collapse' }} aria-label="Lista real de usuarios de la institución">
               <thead>
                 <tr style={{ background: 'var(--bg)' }}>
-                  {['Usuario', 'Correo', 'Rol', 'Estado', 'Registrado', 'Acciones'].map(h => (
-                    <th key={h} scope="col" style={{ padding: '12px 20px', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-sec)', whiteSpace: 'nowrap' }}>{h}</th>
+                  {['Usuario', 'Correo', 'Rol', 'Estado', 'Registrado', 'Acciones'].map(label => (
+                    <th key={label} scope="col" style={{ padding: '12px 20px', textAlign: 'left', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-sec)', whiteSpace: 'nowrap' }}>{label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((u, idx) => {
-                  const rc = ROL_CFG[u.rol];
-                  const RIcon = rc.icon;
+                {loading ? (
+                  <tr><td colSpan="6" style={{ padding: 24, textAlign: 'center' }} role="status">Cargando usuarios…</td></tr>
+                ) : filteredUsers.length === 0 ? (
+                  <tr><td colSpan="6" style={{ padding: 24, textAlign: 'center', color: 'var(--text-sec)' }}>No hay usuarios para mostrar.</td></tr>
+                ) : filteredUsers.map((account, index) => {
+                  const role = ROLES[account.rol] || ROLES.estudiante;
+                  const RoleIcon = role.icon;
+                  const isSelf = account.id === user.id;
                   return (
-                    <tr key={u.id} style={{ borderTop: '1px solid var(--border)', background: idx % 2 === 0 ? '#fff' : 'var(--bg)' }}>
+                    <tr key={account.id} style={{ borderTop: '1px solid var(--border)', background: index % 2 === 0 ? '#fff' : 'var(--bg)' }}>
                       <td style={{ padding: '13px 20px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <Avatar nombre={u.nombre} />
-                          <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{u.nombre}</span>
+                          <Avatar nombre={account.nombre} />
+                          <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{account.nombre}</span>
                         </div>
                       </td>
-                      <td style={{ padding: '13px 20px', fontSize: '0.875rem', color: 'var(--text-sec)' }}>{u.email}</td>
+                      <td style={{ padding: '13px 20px', fontSize: '0.875rem', color: 'var(--text-sec)' }}>{account.email || '—'}</td>
                       <td style={{ padding: '13px 20px' }}>
-                        <span className="chip" style={{ background: rc.bg, color: rc.color }}>
-                          <RIcon size={11} aria-hidden="true" /> {rc.label}
+                        <span className="chip" style={{ background: role.bg, color: role.color }}>
+                          <RoleIcon size={11} aria-hidden="true" /> {role.label}
                         </span>
                       </td>
                       <td style={{ padding: '13px 20px' }}>
-                        <span className={`chip ${u.activo ? 'chip-success' : 'chip-error'}`}>
-                          {u.activo ? <><CheckCircle size={11} aria-hidden="true" /> Activo</> : <><XCircle size={11} aria-hidden="true" /> Inactivo</>}
+                        <span className={`chip ${account.activo ? 'chip-success' : 'chip-error'}`}>
+                          {account.activo ? <><CheckCircle size={11} aria-hidden="true" /> Activo</> : <><XCircle size={11} aria-hidden="true" /> Inactivo</>}
                         </span>
+                        {account.debe_cambiar_contrasena && <small style={{ display: 'block', marginTop: 4 }}>Debe cambiar contraseña</small>}
                       </td>
-                      <td style={{ padding: '13px 20px', fontSize: '0.8rem', color: 'var(--text-sec)' }}>{u.creado}</td>
+                      <td style={{ padding: '13px 20px', fontSize: '0.8rem', color: 'var(--text-sec)' }}>{formatDate(account.creado_en)}</td>
                       <td style={{ padding: '13px 20px' }}>
                         <div style={{ display: 'flex', gap: 6 }}>
-                          <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }} onClick={() => openEdit(u)} aria-label={`Editar usuario ${u.nombre}`}>
-                            <Edit2 size={13} aria-hidden="true" /> Editar
+                          <button
+                            className="btn btn-secondary"
+                            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                            disabled={busy || isSelf}
+                            onClick={() => {
+                              setActionError('');
+                              setForm(current => ({ ...current, rol: account.rol }));
+                              setEditingUser(account);
+                            }}
+                            aria-label={`Cambiar rol de ${account.nombre}`}
+                          >
+                            <Edit2 size={13} aria-hidden="true" /> Rol
                           </button>
                           <button
                             className="btn"
-                            onClick={() => toggleActive(u)}
-                            style={{ padding: '6px 12px', fontSize: '0.8rem', background: u.activo ? 'var(--error-bg)' : 'var(--success-bg)', color: u.activo ? 'var(--error)' : 'var(--success)', border: 'none', borderRadius: 14 }}
-                            aria-label={u.activo ? `Desactivar ${u.nombre}` : `Activar ${u.nombre}`}
+                            disabled={busy || isSelf}
+                            onClick={() => toggleActive(account)}
+                            style={{ padding: '6px 12px', fontSize: '0.8rem', background: account.activo ? 'var(--error-bg)' : 'var(--success-bg)', color: account.activo ? 'var(--error)' : 'var(--success)', border: 'none', borderRadius: 14 }}
+                            aria-label={account.activo ? `Desactivar ${account.nombre}` : `Activar ${account.nombre}`}
                           >
-                            <UserX size={13} aria-hidden="true" /> {u.activo ? 'Desactivar' : 'Activar'}
+                            <UserX size={13} aria-hidden="true" /> {account.activo ? 'Desactivar' : 'Activar'}
                           </button>
                         </div>
                       </td>
@@ -316,33 +457,78 @@ export default function Admin() {
         </div>
       </div>
 
-      {/* Modales animados */}
       <AnimatePresence>
-      {showAdd && (
-        <Modal title="Nuevo usuario" onClose={() => setShowAdd(false)}>
-          <form onSubmit={handleAddUser}>
-            <UserFormFields form={form} setForm={setForm} />
-            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowAdd(false)}>Cancelar</button>
-              <button type="submit" className="btn btn-primary" style={{ flex: 1 }}><UserPlus size={15} aria-hidden="true" /> Crear usuario</button>
-            </div>
-          </form>
-        </Modal>
-      )}
+        {showAdd && (
+          <Modal title="Invitar o crear usuario" onClose={() => setShowAdd(false)}>
+            <form onSubmit={handleCreate} noValidate>
+              <div className="form-group">
+                <label htmlFor="user-name" className="form-label">Nombre completo</label>
+                <input id="user-name" className="form-input" value={form.nombre} onChange={event => setForm(current => ({ ...current, nombre: event.target.value }))} autoComplete="name" required />
+              </div>
+              <div className="form-group">
+                <label htmlFor="user-email" className="form-label">Correo electrónico</label>
+                <input id="user-email" type="email" className="form-input" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} autoComplete="email" required />
+              </div>
+              <div className="form-group">
+                <label htmlFor="user-role" className="form-label">Rol</label>
+                <select id="user-role" className="form-input" value={form.rol} onChange={event => setForm(current => ({ ...current, rol: event.target.value }))}>
+                  {Object.entries(ROLES).map(([role, config]) => <option key={role} value={role}>{config.label}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="user-mode" className="form-label">Método de acceso</label>
+                <select id="user-mode" className="form-input" value={form.mode} onChange={event => setForm(current => ({ ...current, mode: event.target.value }))}>
+                  <option value="invite">Enviar invitación por correo</option>
+                  <option value="temporary">Crear con contraseña temporal</option>
+                </select>
+              </div>
+              {form.mode === 'temporary' && (
+                <>
+                  <p className="form-hint" style={{ marginBottom: 10 }}>
+                    Usa al menos 12 caracteres. Comparte esta contraseña por un canal seguro; la persona deberá cambiarla al ingresar.
+                  </p>
+                  <div className="form-group">
+                    <label htmlFor="temporary-password" className="form-label">Contraseña temporal</label>
+                    <input id="temporary-password" type="password" autoComplete="new-password" className="form-input" value={temporaryPassword} onChange={event => setTemporaryPassword(event.target.value)} required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="confirm-temporary-password" className="form-label">Confirmar contraseña temporal</label>
+                    <input id="confirm-temporary-password" type="password" autoComplete="new-password" className="form-input" value={confirmTemporaryPassword} onChange={event => setConfirmTemporaryPassword(event.target.value)} required />
+                  </div>
+                </>
+              )}
+              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowAdd(false)}>Cancelar</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
+                  <UserPlus size={15} aria-hidden="true" /> {busy ? 'Procesando…' : form.mode === 'invite' ? 'Enviar invitación' : 'Crear usuario'}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
       </AnimatePresence>
 
       <AnimatePresence>
-      {editUser && (
-        <Modal title={`Editar: ${editUser.nombre}`} onClose={() => setEditUser(null)}>
-          <form onSubmit={handleSaveEdit}>
-            <UserFormFields form={form} setForm={setForm} />
-            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setEditUser(null)}>Cancelar</button>
-              <button type="submit" className="btn btn-primary" style={{ flex: 1 }}><Save size={15} aria-hidden="true" /> Guardar cambios</button>
-            </div>
-          </form>
-        </Modal>
-      )}
+        {editingUser && (
+          <Modal title={`Cambiar rol: ${editingUser.nombre}`} onClose={() => setEditingUser(null)}>
+            <form onSubmit={saveRole}>
+              <div className="form-group">
+                <label htmlFor="edit-role" className="form-label">Rol nuevo</label>
+                <select id="edit-role" className="form-input" value={form.rol} onChange={event => setForm(current => ({ ...current, rol: event.target.value }))}>
+                  {Object.entries(ROLES).map(([role, config]) => <option key={role} value={role}>{config.label}</option>)}
+                </select>
+              </div>
+              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setEditingUser(null)}>Cancelar</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy || form.rol === editingUser.rol}>
+                  <Save size={15} aria-hidden="true" /> Guardar rol
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
       </AnimatePresence>
     </AppLayout>
   );

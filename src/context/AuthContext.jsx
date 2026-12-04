@@ -1,58 +1,99 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { isSupabaseEnabled } from '../lib/backendMode';
 
-/* oxlint-disable react(only-export-components) */
+/* oxlint-disable react/only-export-components */
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => isSupabaseEnabled());
+
+  const loadProfile = useCallback(async (uid) => {
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select('id, nombre, rol, activo, avatar_url, debe_cambiar_contrasena, institucion_id, instituciones(nombre)')
+      .eq('id', uid)
+      .maybeSingle();
+
+    if (error || !data?.activo) {
+      setUser(null);
+      setLoading(false);
+      return null;
+    }
+
+    let avatarUrl = '';
+    if (data.avatar_url) {
+      const { data: signedAvatar, error: avatarError } = await supabase
+        .storage
+        .from('avatars')
+        .createSignedUrl(data.avatar_url, 604800);
+      if (avatarError) {
+        if (import.meta.env.DEV) console.error('No se pudo cargar la foto de perfil.', avatarError);
+      } else {
+        avatarUrl = signedAvatar?.signedUrl || '';
+      }
+    }
+
+    const profile = {
+      id: data.id,
+      nombre: data.nombre,
+      rol: data.rol,
+      avatar_url: avatarUrl,
+      institucion: data.instituciones?.nombre || '',
+      institucion_id: data.institucion_id,
+      debe_cambiar_contrasena: data.debe_cambiar_contrasena,
+    };
+    setUser(profile);
+    setLoading(false);
+    return profile;
+  }, []);
 
   useEffect(() => {
-    if (!isSupabaseEnabled()) {
-      setLoading(false);
-      return;
-    }
+    if (!isSupabaseEnabled()) return undefined;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setLoading(true);
+        window.setTimeout(() => loadProfile(session.user.id), 0);
+      } else {
+        setUser(null);
+        setLoading(false);
+      }
+    });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) loadProfile(session.user.id);
       else setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) loadProfile(session.user.id);
-      else { setUser(null); setLoading(false); }
-    });
-
     return () => subscription.unsubscribe();
-  }, []); // eslint-disable-line
+  }, [loadProfile]);
 
-  const loadProfile = async (uid) => {
-    const { data } = await supabase
-      .from('usuarios')
-      .select('id, nombre, rol, activo, institucion_id, instituciones(nombre)')
-      .eq('id', uid)
-      .single();
-
-    if (data) {
-      setUser({
-        id:             data.id,
-        nombre:         data.nombre,
-        rol:            data.rol,
-        institucion:    data.instituciones?.nombre || '',
-        institucion_id: data.institucion_id,
-      });
-    }
-    setLoading(false);
+  const refreshProfile = async () => {
+    if (!isSupabaseEnabled()) return user;
+    const { data: { session } } = await supabase.auth.getSession();
+    return session ? loadProfile(session.user.id) : null;
   };
 
   const login = async (email, password) => {
     if (!isSupabaseEnabled()) {
       return { ok: false, error: 'El servicio de autenticación no está configurado.' };
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { ok: false, error: 'Correo o contraseña incorrectos.' };
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error) {
+      if (import.meta.env.DEV) {
+        console.warn('Error de inicio de sesión en Supabase.', {
+          code: error.code,
+          name: error.name,
+          status: error.status,
+        });
+      }
+      return { ok: false, error: 'Correo o contraseña incorrectos.' };
+    }
     return { ok: true };
   };
 
@@ -78,7 +119,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateProfile, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

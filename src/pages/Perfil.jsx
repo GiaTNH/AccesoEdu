@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { User, Mail, Building, Shield, Save, CheckCircle, Camera } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
+import { useRetainedState } from '../context/PageDraftContext';
+import { supabase } from '../lib/supabase';
 
 const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Dirección' };
 const ROL_COLOR = { estudiante: 'var(--purple)', docente: 'var(--teal)', admin: 'var(--warn)' };
@@ -12,11 +14,15 @@ const fadeUp  = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } };
 const stagger = { show: { transition: { staggerChildren: 0.1 } } };
 
 export default function Perfil() {
-  const { user, updateProfile } = useAuth();
-  const [nombre, setNombre] = useState(user?.nombre || '');
+  const { user, updateProfile, refreshProfile } = useAuth();
+  const photoInputRef = useRef(null);
+  const [nombre, setNombre] = useRetainedState(`perfil:${user?.id}:nombre`, user?.nombre || '');
   const [saving, setSaving] = useState(false);
   const [saved,  setSaved]  = useState(false);
   const [error,  setError]  = useState('');
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState('');
+  const [photoError, setPhotoError] = useState('');
 
   const initials = nombre.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
 
@@ -34,6 +40,58 @@ export default function Perfil() {
     } else {
       setError(result.error || 'Error al guardar.');
     }
+  };
+
+  const handlePhotoChange = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setPhotoMessage('');
+    setPhotoError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoError('Selecciona una imagen JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('La foto no puede superar 5 MB.');
+      return;
+    }
+    if (!supabase || !user?.id) {
+      setPhotoError('El servicio de almacenamiento no está configurado.');
+      return;
+    }
+
+    setPhotoSaving(true);
+    const avatarPath = `${user.id}/profile`;
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(avatarPath, file, {
+        cacheControl: '3600',
+        contentType: file.type,
+        upsert: true,
+      });
+    if (uploadError) {
+      setPhotoError(`No se pudo subir la foto: ${uploadError.message}`);
+      setPhotoSaving(false);
+      return;
+    }
+
+    const result = await updateProfile({ avatar_url: avatarPath });
+    if (!result.ok) {
+      setPhotoError(result.error || 'No se pudo guardar la foto en el perfil.');
+      setPhotoSaving(false);
+      return;
+    }
+
+    const refreshedProfile = await refreshProfile();
+    setPhotoSaving(false);
+    if (!refreshedProfile?.avatar_url) {
+      setPhotoError('La foto se guardó, pero no se pudo cargar. Inténtalo de nuevo más tarde.');
+      return;
+    }
+    setPhotoMessage('Foto de perfil actualizada.');
+    announce('Foto de perfil actualizada');
   };
 
   return (
@@ -59,18 +117,35 @@ export default function Perfil() {
                 color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontWeight: 800, fontSize: '1.75rem', flexShrink: 0,
                 boxShadow: '0 4px 20px rgba(75,42,120,0.3)',
+                overflow: 'hidden',
               }} aria-hidden="true">
-                {initials}
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : initials}
               </div>
-              <div style={{
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                disabled={photoSaving}
+                aria-label="Cambiar foto de perfil"
+                style={{
                 position: 'absolute', bottom: 0, right: 0,
                 width: 28, height: 28, borderRadius: '50%',
                 background: 'var(--purple)', border: '2px solid #fff',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer',
-              }} aria-hidden="true">
+                color: '#fff',
+              }}>
                 <Camera size={13} color="#fff" />
-              </div>
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoChange}
+                aria-label="Seleccionar foto de perfil"
+                style={{ display: 'none' }}
+              />
             </div>
             <div>
               <h2 style={{ fontWeight: 800, fontSize: '1.25rem', marginBottom: 6 }}>{user?.nombre}</h2>
@@ -84,6 +159,11 @@ export default function Perfil() {
               </div>
             </div>
           </motion.div>
+          {(photoError || photoMessage || photoSaving) && (
+            <p role={photoError ? 'alert' : 'status'} aria-live={photoError ? 'assertive' : 'polite'} style={{ color: photoError ? 'var(--error)' : 'var(--text-sec)' }}>
+              {photoError || (photoSaving ? 'Subiendo foto…' : photoMessage)}
+            </p>
+          )}
 
           {/* Formulario */}
           <motion.div variants={fadeUp} className="card">

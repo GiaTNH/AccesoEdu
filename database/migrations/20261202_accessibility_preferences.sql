@@ -24,6 +24,13 @@ ALTER TABLE public.preferencias_accesibilidad
     CHECK (velocidad_audio BETWEEN 0.5 AND 2.0),
   ADD COLUMN IF NOT EXISTS velocidad_voz NUMERIC(3, 2) NOT NULL DEFAULT 1.0
     CHECK (velocidad_voz BETWEEN 0.5 AND 2.0),
+  ADD COLUMN IF NOT EXISTS voz_nombre TEXT,
+  ADD COLUMN IF NOT EXISTS voz_tono NUMERIC(3, 2) NOT NULL DEFAULT 1.0
+    CHECK (voz_tono BETWEEN 0.5 AND 2.0),
+  ADD COLUMN IF NOT EXISTS voz_volumen NUMERIC(3, 2) NOT NULL DEFAULT 1.0
+    CHECK (voz_volumen BETWEEN 0.2 AND 1.0),
+  ADD COLUMN IF NOT EXISTS voz_modo VARCHAR(24) NOT NULL DEFAULT 'navigation',
+  ADD COLUMN IF NOT EXISTS voz_local BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS reproduccion_automatica BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- Preserve users who previously enabled the option presented as a screen reader.

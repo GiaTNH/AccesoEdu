@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Restablecer contraseña de AccesoEdu</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f1fb;font-family:Arial,Helvetica,sans-serif;color:#252238;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+      Usa el enlace seguro para elegir una contraseña nueva para AccesoEdu.
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f1fb;">
+      <tr>
+        <td align="center" style="padding:32px 16px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e8e2f4;border-radius:16px;">
+            <tr>
+              <td align="center" style="padding:16px 32px;background-color:#f4f1fb;border-radius:16px 16px 0 0;">
+                <img src="{{ .SiteURL }}/logo_correo.png" alt="AccesoEdu" width="240" style="display:block;width:100%;max-width:240px;height:auto;border:0;">
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#30204c;">Restablece tu contraseña</h1>
+                <p style="margin:0 0 16px;font-size:16px;line-height:1.6;">
+                  Recibimos una solicitud para cambiar la contraseña de tu cuenta de AccesoEdu. Usa el botón para elegir una nueva.
+                </p>
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0;">
+                  <tr>
+                    <td align="center" bgcolor="#7040c4" style="border-radius:8px;">
+                      <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 24px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:8px;">
+                        Crear nueva contraseña
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5d586a;">
+                  Si el botón no funciona, copia este enlace en tu navegador:
+                </p>
+                <p style="margin:0;word-break:break-all;font-size:12px;line-height:1.5;">
+                  <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#5b2ca0;">{{ .ConfirmationURL }}</a>
+                </p>
+                <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#5d586a;">
+                  Si no solicitaste este cambio, ignora el mensaje. Tu contraseña no cambiará mientras no uses el enlace.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px;border-top:1px solid #eeeaf5;color:#777184;font-size:12px;line-height:1.5;">
+                Mensaje automático de seguridad de AccesoEdu. No respondas a este correo.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

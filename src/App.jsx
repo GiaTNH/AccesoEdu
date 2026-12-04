@@ -26,9 +26,23 @@ const Tareas = lazy(() => import('./pages/Tareas'));
 const Calendario = lazy(() => import('./pages/Calendario'));
 const Notificaciones = lazy(() => import('./pages/Notificaciones'));
 const Ayuda = lazy(() => import('./pages/Ayuda'));
+const Reportes = lazy(() => import('./pages/Reportes'));
+const Suscripcion = lazy(() => import('./pages/Suscripcion'));
 
 function RouteFallback() {
   return <div className="loading-route" role="status" aria-live="polite">Cargando página…</div>;
+}
+
+const SPLASH_SESSION_KEY = 'accesoedu:splash-shown';
+
+function shouldShowSplash() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try {
+    return sessionStorage.getItem(SPLASH_SESSION_KEY) !== 'true';
+  } catch (error) {
+    console.warn('No se pudo leer el estado de bienvenida de esta sesión.', error);
+    return false;
+  }
 }
 
 function AppRoutes() {
@@ -55,7 +69,7 @@ function AppRoutes() {
                   <Route path="/accesibilidad" element={<Suspense fallback={<RouteFallback />}><Accesibilidad /></Suspense>} />
                   <Route path="/perfil" element={<Suspense fallback={<RouteFallback />}><Perfil /></Suspense>} />
                   <Route path="/calificaciones" element={<Suspense fallback={<RouteFallback />}><Calificaciones /></Suspense>} />
-                  <Route path="/tareas" element={<Suspense fallback={<RouteFallback />}><Tareas /></Suspense>} />
+                  <Route path="/tareas" element={<ProtectedRoute roles={['estudiante', 'docente']}><Suspense fallback={<RouteFallback />}><Tareas /></Suspense></ProtectedRoute>} />
                   <Route path="/calendario" element={<Suspense fallback={<RouteFallback />}><Calendario /></Suspense>} />
                   <Route path="/notificaciones" element={<Suspense fallback={<RouteFallback />}><Notificaciones /></Suspense>} />
                   <Route path="/ayuda" element={<Suspense fallback={<RouteFallback />}><Ayuda /></Suspense>} />
@@ -63,6 +77,8 @@ function AppRoutes() {
                   <Route path="/cuestionario/:cursoId" element={<ProtectedRoute roles={['estudiante']}><Suspense fallback={<RouteFallback />}><Cuestionario /></Suspense></ProtectedRoute>} />
                   <Route path="/docente/contenidos" element={<ProtectedRoute roles={['docente']}><Suspense fallback={<RouteFallback />}><DocenteContenidos /></Suspense></ProtectedRoute>} />
                   <Route path="/admin" element={<ProtectedRoute roles={['admin']}><Suspense fallback={<RouteFallback />}><Admin /></Suspense></ProtectedRoute>} />
+                  <Route path="/reportes" element={<ProtectedRoute roles={['admin']}><Suspense fallback={<RouteFallback />}><Reportes /></Suspense></ProtectedRoute>} />
+                  <Route path="/suscripcion" element={<ProtectedRoute roles={['admin']}><Suspense fallback={<RouteFallback />}><Suscripcion /></Suspense></ProtectedRoute>} />
                 </Route>
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
@@ -84,15 +100,16 @@ function AppContent() {
 }
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(() => (
-    sessionStorage.getItem('accesoedu_splash_shown') !== '1'
-      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ));
+  const [showSplash, setShowSplash] = useState(shouldShowSplash);
   const splashTimerRef = useRef(null);
 
   useEffect(() => {
     if (!showSplash) return undefined;
-    sessionStorage.setItem('accesoedu_splash_shown', '1');
+    try {
+      sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
+    } catch (error) {
+      console.warn('No se pudo guardar el estado de bienvenida de esta sesión.', error);
+    }
     const skipSplash = () => {
       setShowSplash(false);
     };
@@ -114,18 +131,16 @@ export default function App() {
   return (
     <>
       {showSplash && (
-        <div className="initial-splash" role="presentation">
+        <section className="initial-splash" aria-labelledby="splash-title">
+          <h1 id="splash-title" className="sr-only">Bienvenido a AccesoEdu</h1>
           <div className="initial-splash-logo">
-            <img src="/logo.png" alt="" />
+            <img src="/logo.png" alt="AccesoEdu" />
           </div>
           <button type="button" className="initial-splash-skip" onClick={() => setShowSplash(false)}>
             Saltar
           </button>
-        </div>
+        </section>
       )}
-      <div role="status" aria-live="polite" className={showSplash ? 'sr-only' : 'sr-only'}>
-        {showSplash ? 'Cargando AccesoEdu' : ''}
-      </div>
       <AuthProvider>
         <AccessibilityProvider>
           <AppContent />

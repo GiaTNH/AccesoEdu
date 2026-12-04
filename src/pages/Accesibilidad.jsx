@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useAccessibility } from '../context/AccessibilityContext';
 import { useSpeechNav } from '../context/SpeechNavContext';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const fadeUp  = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } };
 const stagger = { show: { transition: { staggerChildren: 0.1 } } };
@@ -27,36 +27,43 @@ const PRESETS = [
   {
     key: 'baja-vision',
     label: 'Baja visión',
+    description: 'Aumenta texto, contraste y espaciado; resalta enlaces y activa la regla de lectura.',
     values: { fontSize: 175, contrast: 'alto', lineHeight: 1.8, letterSpacing: 0.04, wordSpacing: 0.08, cursorLarge: true, highlightLinks: true, readingRuler: true },
   },
   {
     key: 'ceguera',
     label: 'Ceguera / lector de pantalla',
+    description: 'Reduce animaciones y elementos decorativos, resalta enlaces y evita reproducir audio automáticamente.',
     values: { fontSize: 100, contrast: 'normal', reduceMotion: true, voiceGuide: false, autoplay: false, distractionFree: true, cursorLarge: false, readingRuler: false, highlightLinks: true, subtitles: true },
   },
   {
     key: 'dislexia',
     label: 'Dislexia',
+    description: 'Usa una tipografía alternativa, más interlineado y un ancho de lectura reducido.',
     values: { fontSize: 125, fontFamily: 'verdana', lineHeight: 1.9, letterSpacing: 0.06, wordSpacing: 0.12, paragraphSpacing: 2.5, lineWidth: 60 },
   },
   {
     key: 'visual',
     label: 'Visual',
+    description: 'Amplía el texto, aumenta el contraste y mejora la distinción de enlaces.',
     values: { fontSize: 150, contrast: 'alto', lineHeight: 1.8, letterSpacing: 0.08, wordSpacing: 0.12, cursorLarge: true, highlightLinks: true },
   },
   {
     key: 'auditiva',
     label: 'Auditiva',
+    description: 'Activa subtítulos y aumenta su tamaño para los contenidos que los ofrecen.',
     values: { subtitles: true, subtitlesSize: 125 },
   },
   {
     key: 'motora',
     label: 'Motora',
+    description: 'Activa un cursor más grande y resalta enlaces para facilitar la interacción.',
     values: { cursorLarge: true, highlightLinks: true },
   },
   {
     key: 'cognitiva',
     label: 'Cognitiva',
+    description: 'Aumenta el espacio de lectura, reduce distracciones y minimiza animaciones.',
     values: { lineHeight: 1.8, lineWidth: 60, distractionFree: true, reduceMotion: true },
   },
 ];
@@ -114,13 +121,24 @@ function LivePreview({ prefs }) {
 
 export default function Accesibilidad() {
   const { prefs, update, reset, saveToCloud, cloudError } = useAccessibility();
-  const { speak } = useSpeechNav();
+  const { speak, getVoices, supported, setEnabled } = useSpeechNav();
+  const [voices, setVoices] = useState([]);
   const [saved, setSaved] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [presetMessage, setPresetMessage] = useState('');
+
+  useEffect(() => {
+    if (!supported) return undefined;
+    const refreshVoices = () => setVoices(getVoices());
+    refreshVoices();
+    window.speechSynthesis?.addEventListener?.('voiceschanged', refreshVoices);
+    return () => window.speechSynthesis?.removeEventListener?.('voiceschanged', refreshVoices);
+  }, [supported, getVoices]);
 
   const updatePreference = (key, value) => {
     update(key, value);
+    if (key === 'voiceGuide') setEnabled(Boolean(value));
     setSaved(false);
     setSaveMessage('');
   };
@@ -170,6 +188,26 @@ export default function Accesibilidad() {
           </p>
         </motion.div>
 
+        <section className="card" aria-labelledby="voice-choice-title" style={{ marginBottom: 20 }}>
+          <h2 id="voice-choice-title" style={{ fontWeight: 700, fontSize: '1rem', marginBottom: 6 }}>
+            ¿Cómo prefieres escuchar el sistema?
+          </h2>
+          <p style={{ color: 'var(--text-sec)', fontSize: '0.875rem', marginBottom: 14 }}>
+            Si ya usas NVDA, JAWS, VoiceOver o TalkBack, mantén el asistente apagado para no oír dos voces.
+          </p>
+          <div className="accessibility-presets" role="group" aria-label="Preferencia de voz">
+            <button type="button" className="btn btn-secondary" onClick={() => applyPreset({ voiceGuide: false, reduceMotion: true, distractionFree: true })}>
+              Uso mi propio lector de pantalla
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => applyPreset({ voiceGuide: true, reduceMotion: true, distractionFree: true })}>
+              Usar la voz de AccesoEdu
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => applyPreset({ voiceGuide: false })}>
+              No necesito voz
+            </button>
+          </div>
+        </section>
+
         <section className="card" aria-labelledby="presets-title" style={{ marginBottom: 20 }}>
           <h2 id="presets-title" style={{ fontWeight: 700, fontSize: '1rem', marginBottom: 6 }}>Ajustes rápidos</h2>
           <p style={{ color: 'var(--text-sec)', fontSize: '0.875rem', marginBottom: 14 }}>
@@ -177,11 +215,16 @@ export default function Accesibilidad() {
           </p>
           <div className="accessibility-presets" role="group" aria-label="Ajustes rápidos por necesidad">
             {PRESETS.map(preset => (
-              <button key={preset.key} className="btn btn-secondary" onClick={() => applyPreset(preset.values)}>
-                {preset.label}
+              <button key={preset.key} className="btn btn-secondary accessibility-preset" aria-label={`${preset.label}: ${preset.description || 'Aplica un conjunto inicial de preferencias de accesibilidad.'}`} onClick={() => {
+                applyPreset(preset.values);
+                setPresetMessage(`${preset.label}: ${preset.description || 'Se aplicaron sus ajustes iniciales.'} Recuerda guardar para sincronizar con tu cuenta.`);
+              }}>
+                <span>{preset.label}</span>
+                <small>{preset.description || 'Aplica un conjunto inicial de preferencias de accesibilidad.'}</small>
               </button>
             ))}
           </div>
+          {presetMessage && <p className="accessibility-preset-status" role="status">{presetMessage}</p>}
         </section>
 
         <motion.div className="accessibility-page-grid" variants={stagger} initial="hidden" animate="show" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20, alignItems: 'start' }}>
@@ -294,7 +337,7 @@ export default function Accesibilidad() {
               </div>
               <Toggle id="subtitles"     label="Subtítulos predeterminados" desc="Activa los subtítulos cuando el contenido los ofrece" checked={prefs.subtitles} onChange={v => updatePreference('subtitles', v)} />
               <Toggle id="reduce-motion" label="Reducir animaciones"       desc="Minimiza movimientos y transiciones"             checked={prefs.reduceMotion} onChange={v => updatePreference('reduceMotion', v)} />
-              <Toggle id="voice-guide" label="Guía por voz" desc="Lee indicaciones solo cuando lo solicitas. No reemplaza NVDA, JAWS o VoiceOver." checked={prefs.voiceGuide} onChange={v => { updatePreference('voiceGuide', v); setVoiceMessage(''); }} />
+              <Toggle id="voice-guide" label="Asistente de voz de AccesoEdu" desc="Complemento opcional que no reemplaza NVDA, JAWS, VoiceOver ni TalkBack." checked={prefs.voiceGuide} onChange={v => { updatePreference('voiceGuide', v); setVoiceMessage(''); }} />
               <Toggle id="large-cursor" label="Cursor grande" desc="Aumenta el tamaño del cursor en la plataforma" checked={prefs.cursorLarge} onChange={v => updatePreference('cursorLarge', v)} />
               <Toggle id="highlight-links" label="Resaltar enlaces" desc="Subraya enlaces y aumenta su contraste" checked={prefs.highlightLinks} onChange={v => updatePreference('highlightLinks', v)} />
               <Toggle id="reading-ruler" label="Regla de lectura" desc="Añade una franja suave en la zona central de la pantalla como guía" checked={prefs.readingRuler} onChange={v => updatePreference('readingRuler', v)} />
@@ -309,6 +352,21 @@ export default function Accesibilidad() {
                   {[0.75, 1, 1.25, 1.5].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
                 </select>
               </div>
+              <div className="form-group">
+                <label htmlFor="voice-name">Voz disponible</label>
+                <select id="voice-name" className="form-input" value={prefs.voiceName || ''} onChange={e => updatePreference('voiceName', e.target.value)}>
+                  <option value="">Elegir automáticamente (español)</option>
+                  {voices.map(voice => <option key={voice.name} value={voice.name}>{voice.name} · {voice.lang}{voice.localService ? ' · local' : ''}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="voice-volume">Volumen: {Math.round((prefs.voiceVolume ?? 1) * 100)}%</label>
+                <input id="voice-volume" type="range" min="0.2" max="1" step="0.1" value={prefs.voiceVolume ?? 1} onChange={e => updatePreference('voiceVolume', Number(e.target.value))} />
+              </div>
+              <Toggle id="voice-local" label="Preferir voces locales" desc="Evita voces en línea cuando el navegador ofrece alternativas locales." checked={prefs.voiceLocalOnly ?? false} onChange={v => updatePreference('voiceLocalOnly', v)} />
+              {!supported && <p role="status">Este navegador no admite la síntesis de voz; la interfaz sigue disponible con teclado.</p>}
+              {supported && voices.length === 0 && <p role="status">No hay voces disponibles. Instala una voz en español en el sistema y vuelve a esta página.</p>}
+              <p className="toggle-desc">Privacidad: algunas voces de navegador pueden enviar el texto a un servicio en línea. No se leerán contraseñas ni datos sensibles.</p>
               <div className="form-group">
                 <label htmlFor="audio-speed">Velocidad de audio</label>
                 <select id="audio-speed" className="form-input" value={prefs.audioSpeed} onChange={e => updatePreference('audioSpeed', Number(e.target.value))}>
@@ -365,8 +423,21 @@ export default function Accesibilidad() {
                   : <><Save size={18} aria-hidden="true" /> Guardar preferencias</>
                 }
               </button>
-              <button type="button" className="btn btn-secondary" onClick={() => { reset(); setSaved(false); setSaveMessage(''); }}>
-                <RotateCcw size={16} aria-hidden="true" /> Restablecer valores
+              <button type="button" className="btn btn-secondary" onClick={async () => {
+                const defaults = reset();
+                setSaved(false);
+                setSaveMessage('');
+                setPresetMessage('');
+                const result = await saveToCloud(defaults);
+                const status = result.ok
+                  ? `Valores predeterminados restablecidos${result.localOnly ? ' en este dispositivo.' : ' en tu cuenta.'}`
+                  : 'Valores predeterminados aplicados en este dispositivo; no se sincronizaron.';
+                setSaved(true);
+                setSaveMessage(status);
+                announce(status);
+                window.setTimeout(() => setSaved(false), 3000);
+              }}>
+                <RotateCcw size={16} aria-hidden="true" /> Restablecer todo a valores predeterminados
               </button>
             </div>
             {cloudError && <p role="alert" className="alert alert-error">{cloudError}</p>}

@@ -1,4 +1,4 @@
-/* oxlint-disable react(only-export-components) */
+/* oxlint-disable react/only-export-components */
 import { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { isSupabaseEnabled } from '../lib/backendMode';
@@ -26,6 +26,11 @@ const DEFAULTS = Object.freeze({
   subtitlesSize: 100,
   reduceMotion: false,
   voiceGuide: false,
+  voiceName: '',
+  voicePitch: 1,
+  voiceVolume: 1,
+  voiceLocalOnly: false,
+  voiceMode: 'navigation',
   cursorLarge: false,
   highlightLinks: false,
   readingRuler: false,
@@ -36,6 +41,7 @@ const DEFAULTS = Object.freeze({
 });
 
 const getStorageKey = userId => `accesoedu_prefs:${userId || 'guest'}`;
+const DEVICE_VOICE_KEY = 'accesoedu_voice_device';
 const preferenceCache = new Map();
 
 function normalizePrefs(value = {}) {
@@ -55,8 +61,10 @@ function readLocalPrefs(key) {
   try {
     const saved = localStorage.getItem(key);
     const prefs = normalizePrefs(saved ? JSON.parse(saved) : {});
-    preferenceCache.set(key, prefs);
-    return prefs;
+    const deviceVoice = JSON.parse(localStorage.getItem(DEVICE_VOICE_KEY) || '{}');
+    const merged = normalizePrefs({ ...prefs, ...deviceVoice });
+    preferenceCache.set(key, merged);
+    return merged;
   } catch (error) {
     console.warn('No se pudieron leer las preferencias locales de accesibilidad.', error);
     preferenceCache.set(key, DEFAULTS);
@@ -84,6 +92,11 @@ function fromDatabase(data) {
     distractionFree: data.lectura_sin_distracciones ?? DEFAULTS.distractionFree,
     audioSpeed: Number(data.velocidad_audio ?? DEFAULTS.audioSpeed),
     voiceSpeed: Number(data.velocidad_voz ?? DEFAULTS.voiceSpeed),
+    voiceName: data.voz_nombre ?? DEFAULTS.voiceName,
+    voicePitch: Number(data.voz_tono ?? DEFAULTS.voicePitch),
+    voiceVolume: Number(data.voz_volumen ?? DEFAULTS.voiceVolume),
+    voiceMode: data.voz_modo ?? DEFAULTS.voiceMode,
+    voiceLocalOnly: data.voz_local ?? DEFAULTS.voiceLocalOnly,
     autoplay: data.reproduccion_automatica ?? DEFAULTS.autoplay,
   });
 }
@@ -115,7 +128,13 @@ export function AccessibilityProvider({ children }) {
           return;
         }
         if (!data) return;
-        const cloudPrefs = fromDatabase(data);
+        let deviceVoice = {};
+        try {
+          deviceVoice = JSON.parse(localStorage.getItem(DEVICE_VOICE_KEY) || '{}');
+        } catch {
+          deviceVoice = {};
+        }
+        const cloudPrefs = normalizePrefs({ ...fromDatabase(data), ...deviceVoice });
         preferenceCache.set(key, cloudPrefs);
         setPrefsByUser(previous => ({ ...previous, [key]: cloudPrefs }));
       });
@@ -127,6 +146,15 @@ export function AccessibilityProvider({ children }) {
     preferenceCache.set(storageKey, prefs);
     try {
       localStorage.setItem(storageKey, JSON.stringify(prefs));
+      localStorage.setItem(DEVICE_VOICE_KEY, JSON.stringify({
+        voiceGuide: prefs.voiceGuide,
+        voiceSpeed: prefs.voiceSpeed,
+        voiceName: prefs.voiceName,
+        voicePitch: prefs.voicePitch,
+        voiceVolume: prefs.voiceVolume,
+        voiceLocalOnly: prefs.voiceLocalOnly,
+        voiceMode: prefs.voiceMode,
+      }));
     } catch (error) {
       console.warn('No se pudieron guardar localmente las preferencias de accesibilidad.', error);
     }
@@ -152,8 +180,10 @@ export function AccessibilityProvider({ children }) {
     body.classList.toggle('highlight-links', prefs.highlightLinks);
     body.classList.toggle('reading-ruler', prefs.readingRuler);
     body.classList.toggle('distraction-free', prefs.distractionFree);
+    body.classList.remove('role-estudiante', 'role-docente', 'role-admin');
+    if (user?.rol) body.classList.add(`role-${user.rol}`);
     window.dispatchEvent(new Event('accesoedu_prefs_changed'));
-  }, [prefs, storageKey]);
+  }, [prefs, storageKey, user?.rol]);
 
   const update = (key, value) => {
     setCloudError('');
@@ -165,10 +195,12 @@ export function AccessibilityProvider({ children }) {
 
   const reset = () => {
     setCloudError('');
-    setPrefsByUser(previous => ({ ...previous, [storageKey]: { ...DEFAULTS } }));
+    const defaultPrefs = { ...DEFAULTS };
+    setPrefsByUser(previous => ({ ...previous, [storageKey]: defaultPrefs }));
+    return defaultPrefs;
   };
 
-  const saveToCloud = async () => {
+  const saveToCloud = async (nextPrefs = prefs) => {
     if (!user?.id || !isSupabaseEnabled()) {
       setCloudError('');
       return { ok: true, localOnly: true };
@@ -176,26 +208,31 @@ export function AccessibilityProvider({ children }) {
 
     const { error } = await supabase.from('preferencias_accesibilidad').upsert({
       usuario_id: user.id,
-      tamano_fuente_pct: prefs.fontSize,
-      familia_tipografica: prefs.fontFamily,
-      contraste: prefs.contrast,
-      interlineado: prefs.lineHeight,
-      espaciado_letras: prefs.letterSpacing,
-      espaciado_palabras: prefs.wordSpacing,
-      espaciado_parrafos: prefs.paragraphSpacing,
-      ancho_linea_em: prefs.lineWidth,
-      subtitulos: prefs.subtitles,
-      subtitulos_tamano_pct: prefs.subtitlesSize,
-      reducir_animaciones: prefs.reduceMotion,
-      guia_voz: prefs.voiceGuide,
-      lector_pantalla: prefs.voiceGuide,
-      cursor_grande: prefs.cursorLarge,
-      resaltar_enlaces: prefs.highlightLinks,
-      regla_lectura: prefs.readingRuler,
-      lectura_sin_distracciones: prefs.distractionFree,
-      velocidad_audio: prefs.audioSpeed,
-      velocidad_voz: prefs.voiceSpeed,
-      reproduccion_automatica: prefs.autoplay,
+      tamano_fuente_pct: nextPrefs.fontSize,
+      familia_tipografica: nextPrefs.fontFamily,
+      contraste: nextPrefs.contrast,
+      interlineado: nextPrefs.lineHeight,
+      espaciado_letras: nextPrefs.letterSpacing,
+      espaciado_palabras: nextPrefs.wordSpacing,
+      espaciado_parrafos: nextPrefs.paragraphSpacing,
+      ancho_linea_em: nextPrefs.lineWidth,
+      subtitulos: nextPrefs.subtitles,
+      subtitulos_tamano_pct: nextPrefs.subtitlesSize,
+      reducir_animaciones: nextPrefs.reduceMotion,
+      guia_voz: nextPrefs.voiceGuide,
+      lector_pantalla: nextPrefs.voiceGuide,
+      cursor_grande: nextPrefs.cursorLarge,
+      resaltar_enlaces: nextPrefs.highlightLinks,
+      regla_lectura: nextPrefs.readingRuler,
+      lectura_sin_distracciones: nextPrefs.distractionFree,
+      velocidad_audio: nextPrefs.audioSpeed,
+      velocidad_voz: nextPrefs.voiceSpeed,
+      voz_nombre: nextPrefs.voiceName,
+      voz_tono: nextPrefs.voicePitch,
+      voz_volumen: nextPrefs.voiceVolume,
+      voz_modo: nextPrefs.voiceMode,
+      voz_local: nextPrefs.voiceLocalOnly,
+      reproduccion_automatica: nextPrefs.autoplay,
       actualizado_en: new Date().toISOString(),
     }, { onConflict: 'usuario_id' });
 

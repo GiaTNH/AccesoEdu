@@ -1,11 +1,12 @@
-import { useState, useRef, useEffect } from 'react';
-import { Search, Bell, Sun, Moon, LogOut, Check } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Search, Bell, Sun, Moon, LogOut, Check, Mic } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useAccessibility } from '../context/AccessibilityContext';
 import { useNotif } from '../context/NotifContext';
 import { useNavigate } from 'react-router-dom';
 import { CommandPalette } from './CommandPalette';
+import { useSpeechNav } from '../context/SpeechNavContext';
 
 const ROL_LABEL = { estudiante: 'Estudiante', docente: 'Docente', admin: 'Dirección' };
 
@@ -13,9 +14,11 @@ export function Topbar() {
   const { user, logout } = useAuth();
   const { prefs, update } = useAccessibility();
   const { notifs, unread, markRead, markAllRead } = useNotif();
+  const { enabled, supported, speak, setEnabled } = useSpeechNav();
   const navigate = useNavigate();
   const [showNotif, setShowNotif] = useState(false);
   const [showPalette, setShowPalette] = useState(false);
+  const closePalette = useCallback(() => setShowPalette(false), []);
   const notifRef = useRef(null);
   const notifTriggerRef = useRef(null);
   const notifPanelRef = useRef(null);
@@ -92,12 +95,37 @@ export function Topbar() {
           readOnly
           aria-label="Buscar en la plataforma"
           onClick={() => setShowPalette(true)}
-          onFocus={() => setShowPalette(true)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setShowPalette(true);
+            }
+          }}
+          aria-haspopup="dialog"
+          aria-expanded={showPalette}
         />
         <span className="topbar-search-shortcut" aria-hidden="true">Ctrl+K</span>
       </div>
 
       <div className="topbar-right">
+        <button
+          type="button"
+          className={`contrast-btn${enabled ? ' active' : ''}`}
+          onClick={() => {
+            if (!supported) {
+              speak('Este navegador no admite síntesis de voz.');
+              return;
+            }
+            update('voiceGuide', !enabled);
+            setEnabled(!enabled);
+          }}
+          aria-pressed={enabled}
+          aria-label={`Asistente de voz de AccesoEdu: ${enabled ? 'activado' : 'desactivado'}`}
+          title="Asistente de voz de AccesoEdu"
+        >
+          <Mic size={14} aria-hidden="true" />
+          Voz: {enabled ? 'activada' : 'desactivada'}
+        </button>
         {/* Control de fuente */}
         <div className="font-ctrl" role="group" aria-label="Tamaño de fuente">
           <button onClick={() => cycleFontSize(-1)} aria-label="Reducir fuente">A−</button>
@@ -202,7 +230,11 @@ export function Topbar() {
           onClick={() => { logout(); navigate('/login'); }}
           aria-label={`${user?.nombre} — Cerrar sesión`}
         >
-          <div className="avatar-circle" aria-hidden="true">{initials}</div>
+          <div className="avatar-circle" aria-hidden="true">
+            {user?.avatar_url
+              ? <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+              : initials}
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
             <span className="avatar-name">{user?.nombre?.split(' ')[0]}</span>
             <span className="avatar-role">{ROL_LABEL[user?.rol] || ''}</span>
@@ -211,7 +243,7 @@ export function Topbar() {
         </button>
       </div>
     </header>
-    <CommandPalette open={showPalette} onClose={() => setShowPalette(false)} />
+    <CommandPalette open={showPalette} onClose={closePalette} />
     </>
   );
 }

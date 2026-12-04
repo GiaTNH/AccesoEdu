@@ -1,38 +1,43 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Eye, EyeOff, UserPlus, CheckCircle, ArrowLeft } from 'lucide-react';
+import { BookOpen, UserPlus, CheckCircle, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { isSupabaseEnabled } from '../lib/backendMode';
+import { useRetainedState } from '../context/PageDraftContext';
 
-const RULES = [
-  { test: v => v.length >= 8,           label: 'Mínimo 8 caracteres' },
-  { test: v => /[A-Z]/.test(v),         label: 'Una letra mayúscula' },
-  { test: v => /[0-9]/.test(v),         label: 'Un número' },
-  { test: v => /[^A-Za-z0-9]/.test(v),  label: 'Un carácter especial' },
-];
+async function getRegistrationError(error) {
+  const response = error?.context;
+  if (response && typeof response.clone === 'function') {
+    try {
+      const body = await response.clone().json();
+      if (typeof body?.error === 'string') return body.error;
+    } catch {
+      return 'No se pudo leer la respuesta de registro. Revisa los logs de la Edge Function.';
+    }
+  }
+  if (error?.name === 'FunctionsFetchError') {
+    return 'No se pudo conectar con la función de registro. Comprueba que esté desplegada y que Supabase esté disponible.';
+  }
+  return 'No se pudo completar el registro. Revisa la configuración y los logs de registrar-institucion.';
+}
 
 export default function Registro() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ nombre: '', email: '', password: '', confirm: '', institucion: '', plan: 'basico' });
-  const [showPass, setShowPass]       = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [form, setForm, clearFormDraft] = useRetainedState(
+    'registro:form',
+    { nombre: '', email: '', institucion: '', plan: 'basico' },
+  );
   const [loading, setLoading]         = useState(false);
   const [error, setError]             = useState('');
   const [done, setDone]               = useState(false);
 
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
-  const passRules = RULES.map(r => ({ ...r, ok: r.test(form.password) }));
-  const passStrong = passRules.every(r => r.ok);
-  const passMatch  = form.password === form.confirm && form.confirm.length > 0;
-
   const validate = () => {
     if (!form.nombre.trim())       return 'El nombre es obligatorio.';
     if (!form.email.includes('@')) return 'Ingresa un correo válido.';
     if (!form.institucion.trim())  return 'El nombre de la institución es obligatorio.';
-    if (!passStrong)               return 'La contraseña no cumple los requisitos.';
-    if (!passMatch)                return 'Las contraseñas no coinciden.';
     return null;
   };
 
@@ -48,22 +53,33 @@ export default function Registro() {
       return;
     }
 
-    const { data, error: rpcError } = await supabase.rpc('sp_registrar_institucion', {
-      p_nombre: form.institucion.trim(),
-      p_slug: form.institucion.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-      p_plan: form.plan,
-      p_email_admin: form.email.trim().toLowerCase(),
-      p_nombre_admin: form.nombre.trim(),
-      p_password_admin: form.password,
-    });
+    let data;
+    let rpcError;
+    try {
+      ({ data, error: rpcError } = await supabase.functions.invoke('registrar-institucion', {
+        body: {
+          nombre: form.institucion.trim(),
+          email: form.email.trim().toLowerCase(),
+          nombreAdmin: form.nombre.trim(),
+          plan: form.plan,
+        },
+      }));
+    } catch {
+      setError('No se pudo completar el registro. Inténtalo nuevamente más tarde.');
+      setLoading(false);
+      return;
+    }
 
-    if (rpcError || !data) {
-      setError('No se pudo completar el registro. Verifica los datos o consulta al administrador de tu institución.');
+    if (rpcError || !data?.ok) {
+      setError(rpcError
+        ? await getRegistrationError(rpcError)
+        : data?.error || 'No se pudo completar el registro. Revisa los logs de registrar-institucion.');
       setLoading(false);
       return;
     }
 
     setLoading(false);
+    clearFormDraft();
     setDone(true);
   };
 
@@ -81,7 +97,7 @@ export default function Registro() {
           </div>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: 10 }}>¡Cuenta creada!</h2>
           {isSupabaseEnabled()
-            ? <p style={{ color: 'var(--text-sec)', marginBottom: 24 }}>Revisa tu correo para confirmar tu cuenta antes de ingresar.</p>
+            ?             <p style={{ color: 'var(--text-sec)', marginBottom: 24 }}>Te enviamos una invitación. Abre el enlace para confirmar tu correo y crear una contraseña.</p>
             : <p style={{ color: 'var(--text-sec)', marginBottom: 24 }}>El servicio de autenticación no está configurado en este entorno.</p>
           }
           <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => navigate('/login')}>
@@ -172,39 +188,6 @@ export default function Registro() {
                 </select>
               </div>
 
-              <div className="form-group">
-                <label htmlFor="r-pass" className="form-label">Contraseña</label>
-                <div style={{ position: 'relative' }}>
-                  <input id="r-pass" type={showPass ? 'text' : 'password'} required value={form.password} onChange={e => set('password', e.target.value)} placeholder="Mínimo 8 caracteres" className="form-input" style={{ paddingRight: 48 }} autoComplete="new-password" aria-required="true" aria-describedby="pass-rules" />
-                  <button type="button" onClick={() => setShowPass(v => !v)} aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="login-eye-btn">
-                    {showPass ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-                {form.password.length > 0 && (
-                  <ul id="pass-rules" style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: 8 }} aria-label="Requisitos de contraseña">
-                    {passRules.map(r => (
-                      <li key={r.label} style={{ fontSize: '0.72rem', fontWeight: 600, color: r.ok ? 'var(--success)' : 'var(--text-sec)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <span aria-hidden="true">{r.ok ? '✓' : '○'}</span> {r.label}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="r-confirm" className="form-label">Confirmar contraseña</label>
-                <div style={{ position: 'relative' }}>
-                  <input id="r-confirm" type={showConfirm ? 'text' : 'password'} required value={form.confirm} onChange={e => set('confirm', e.target.value)} placeholder="Repite tu contraseña" className="form-input" style={{ paddingRight: 48, borderColor: form.confirm.length > 0 ? (passMatch ? 'var(--success)' : 'var(--error)') : undefined }} autoComplete="new-password" aria-required="true" aria-describedby="confirm-hint" />
-                  <button type="button" onClick={() => setShowConfirm(v => !v)} aria-label={showConfirm ? 'Ocultar confirmación' : 'Mostrar confirmación'} className="login-eye-btn">
-                    {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-                {form.confirm.length > 0 && (
-                  <p id="confirm-hint" style={{ fontSize: '0.72rem', marginTop: 5, fontWeight: 600, color: passMatch ? 'var(--success)' : 'var(--error)' }} aria-live="polite">
-                    {passMatch ? '✓ Las contraseñas coinciden' : '✗ Las contraseñas no coinciden'}
-                  </p>
-                )}
-              </div>
 
               <motion.button
                 type="submit"

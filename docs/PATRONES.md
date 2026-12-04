@@ -33,3 +33,11 @@ Archivo: `src/shared/patterns/ChainOfResponsibility.js`.
 Problema: duplicar cursos/plantillas puede compartir referencias mutables.
 Solución: clonación profunda mediante `structuredClone`.
 Archivo: `src/shared/patterns/Prototype.js`.
+
+## Patrones del asistente de voz
+
+- **Singleton:** `VoiceService` mantiene una única cola y síntesis global.
+- **Adapter:** adapta `speechSynthesis` y `SpeechSynthesisUtterance` a operaciones conocidas.
+- **Observer:** escucha cambios de ruta, foco, errores y regiones `aria-live`.
+- **Strategy:** permite cambiar entre navegación, leer página y modos futuros.
+- **Command:** cada enunciado se trocea y coloca en una cola con pausa/reanudación/detención.

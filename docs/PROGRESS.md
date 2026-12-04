@@ -1,5 +1,10 @@
 # PROGRESS
 
+## Fases H–K (encargo 2026-12-03)
+- Fase H en curso: tokens visuales accesibles, paneles por rol, splash y cierre accesible de la paleta de comandos; faltan revisión visual completa y pruebas de accesibilidad específicas para declarar la fase completa.
+- Fases I–K pendientes de ejecución.
+- Base verificada al iniciar: 50 pruebas, build correcto, lint con advertencias; no se verificó Supabase remoto ni la experiencia con lectores reales.
+
 Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren implementación funcional y validación real
 
 ## Hecho
@@ -61,7 +66,7 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - Eliminadas cifras demostrativas visibles del formulario de acceso.
 
 ## Verificado
-- `npm test`: 7 pruebas pasan.
+- `npm test`: 64 pruebas pasan.
 - `npm run build`: pasa.
 - `npm run lint`: termina con advertencias existentes de React; sin errores.
 - No se ha conectado al proyecto Supabase ni se ha ejecutado SQL remoto.
@@ -77,3 +82,21 @@ Fase actual: base de datos y aprovisionamiento revisados; Fases 3–6 requieren 
 - Build de producción y preview pasan.
 - Docker no está disponible; las pruebas RLS reales en Supabase quedan pendientes de ejecución manual.
 - Quedan pendientes lectores de pantalla reales, SMTP, despliegue de Edge Functions y migraciones remotas.
+
+## Fase H — En curso
+- Dashboard rediseñado por rol: indicadores conectados a datos reales, próximas actividades/entregas y cursos en preparación, con estados de carga y error.
+- Añadidos tokens de superficies, acentos por rol y paletas de alto contraste/oscuro; el dashboard adapta el movimiento a la preferencia de accesibilidad.
+- El splash mantiene su omisión por sesión y por `prefers-reduced-motion`; la animación se limita a opacidad y evita filtros costosos.
+- La paleta de comandos cancela el foco pendiente al cerrarse y devuelve el foco al elemento que la abrió.
+- Añadida prueba del dashboard de estudiante y corregida la regresión de foco al cerrar la paleta.
+- Validación standalone: build correcto, 51/51 pruebas y ruta inicial HTTP 200 (`.tsupgrader/runtime-validation/standalone-result.json`).
+- `npm run lint` mantiene 11 advertencias en componentes/contextos existentes; no hay advertencia nueva en el dashboard.
+- No se ha completado una revisión visual de todas las pantallas ni una prueba axe específica del dashboard; no se declara H completa.
+
+## Actualización 2026-12-03
+- Fase H: dashboard por rol, tokens visuales, splash y navegación accesible implementados; revisión visual humana y Lighthouse remoto permanecen pendientes.
+- Fase I: entregas con archivo, constructor de cuestionarios, reportes CSV/imprimir-PDF y suscripción conectados a servicios; importación masiva, consentimiento completo y foro quedan parciales.
+- Fase J: agregado el Asistente de voz de AccesoEdu con singleton, cola por frases, estrategias de lectura, descripción de foco, atajos, voces locales/en línea y preferencia por dispositivo. La interfaz conserva funcionamiento con teclado.
+- Corrección aplicada: la activación desde un clic o teclado configura el servicio inmediatamente y permite el habla dentro del gesto permitido por el navegador.
+- Fase K: 64 pruebas unitarias/contrato pasan, build pasa y `npm run lint` termina sin advertencias.
+- Pendiente obligatorio externo: ejecutar migraciones remotas, desplegar Edge Functions, SMTP, RLS real con dos instituciones y prueba humana con NVDA/VoiceOver/TalkBack.

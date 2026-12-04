@@ -389,7 +389,7 @@ BEGIN
   FROM public.actividades
   WHERE curso_id = p_curso AND publicado = TRUE;
   IF COALESCE(v_peso,0) <> 100 THEN
-    RAISE EXCEPTION 'Los pesos publicados del curso deben sumar 100 %.';
+    RAISE EXCEPTION 'Los pesos publicados del curso deben sumar 100 %%.';
   END IF;
   RETURN ROUND(COALESCE(v_total,0),2);
 END;
@@ -674,3 +674,5 @@ CREATE POLICY auditoria_insert_admin ON public.auditoria
     usuario = auth.uid()
     AND public.mi_rol() = 'admin'
   );
+
+NOTIFY pgrst, 'reload schema';

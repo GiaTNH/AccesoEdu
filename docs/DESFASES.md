@@ -13,3 +13,10 @@ Las funciones son transaccionales, usan `SECURITY DEFINER` con `search_path = ''
 ## Modelo académico por rol
 
 El administrador, no el docente, crea y administra los cursos del catálogo de su institución. Los docentes reciben asignaciones de uno o varios cursos mediante `curso_docentes`; los estudiantes ven únicamente cursos publicados en los que tienen una inscripción activa.
+
+## Funcionalidades pendientes o externas
+
+- Reportes y suscripción tienen interfaz; los datos reales dependen de migraciones y RLS desplegados.
+- CSV e impresión/PDF están disponibles; PDF accesible generado automáticamente requiere validación adicional.
+- La voz depende de voces instaladas y puede usar voces remotas según el navegador.
+- La demostración y las pruebas con lectores reales siguen siendo una prueba humana.

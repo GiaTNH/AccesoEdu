@@ -28,6 +28,17 @@ Repite el mismo recorrido anterior. Además:
 1. Abre y cierra la paleta con Ctrl+K.
 2. Navega las acciones con flechas y selecciona una con Enter.
 3. Abre notificaciones y confirma que «sin leer» se anuncia como texto.
+
+## Asistente de voz de AccesoEdu
+
+Prueba el complemento solo si no tienes NVDA/JAWS/VoiceOver activo:
+
+1. Activa la voz desde Accesibilidad o el encabezado.
+2. Confirma que el cambio de página dice el título y no repite anuncios.
+3. Focaliza el correo y escucha su nombre; focaliza contraseña y confirma que el secreto no se lee.
+4. Provoca un error visible y escucha el mensaje una sola vez.
+5. Usa Alt+R para leer la página y Escape para detener.
+6. No uses esta prueba como certificación de compatibilidad con lectores reales.
 4. Verifica que Escape devuelve el foco al disparador.
 
 ## VoiceOver + Safari

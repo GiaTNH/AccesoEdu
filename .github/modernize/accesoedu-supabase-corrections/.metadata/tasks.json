@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Focused AccesoEdu Supabase schema, onboarding, and tenant-security correction tasks.",
+  "tasks": [
+    {
+      "type": "transform",
+      "id": "001-transform-supabase-migrations-and-onboarding",
+      "description": "Make AccesoEdu Supabase migrations and institution onboarding work consistently with the repository schema.",
+      "reason": "The documented migration list omits later migrations, the institution registration RPC does not create its first administrator, and sp_crear_usuario currently always fails.",
+      "requirements": "Reconcile the canonical migration sequence and migration documentation with database/migrations, the existing PostgreSQL schema, and current callers, including accessibility-profile changes. Make institution registration securely create the institution, subscription, and first administrator through a trusted server-side Auth flow without exposing credentials. Implement sp_crear_usuario so it creates the authenticated user's application profile and initial accessibility preferences, validates permitted roles and tenant ownership, and enforces active subscription and plan user caps. Align only the necessary registration caller and add local verification for migration order, RPC signatures/behavior, defaults, and plan limits. Preserve pre-existing README.md and package-lock.json edits; do not run migrations against Supabase or access credentials.",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "002-secure-tenant-rls-and-storage",
+      "description": "Enforce and verify complete institution isolation for database rows and Supabase Storage.",
+      "reason": "Existing RLS coverage does not provide complete tenant-isolated policies across the schema and Storage operations.",
+      "requirements": "After the schema and onboarding contract is reconciled, define least-privilege RLS policies for every tenant-owned table and each applicable Storage bucket/action. Derive tenant access from the authenticated user's trusted profile and validate parent/related-row tenant ownership; prevent cross-tenant reads, inserts, updates, deletes, role escalation, and Storage path manipulation. Review privileged RPC grants and execution context for least privilege. Add or repair local SQL/policy checks covering two institutions, unauthenticated access, authorized same-tenant operations, and cross-tenant denial. Also perform the plan template's dependency CVE scan and remediate only confirmed dependency CVEs. Do not connect to or execute SQL against Supabase, use credentials, broaden into unrelated UI work, or overwrite existing user changes.",
+      "dependencies": [
+        "001-transform-supabase-migrations-and-onboarding"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "true",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "accesoedu-supabase-corrections",
+    "projectName": "AccesoEdu",
+    "language": "js",
+    "createdAt": "2026-12-02T12:23:51-05:00",
+    "version": "1.0"
+  }
+}

@@ -13,3 +13,9 @@ flowchart LR
 
 La ruta protegida monta un único `AppLayout` y `<Outlet/>`; las páginas se cargan mediante `React.lazy`.
 Las consultas y RPC deben atravesar servicios, aunque varios contextos legados siguen pendientes de migración completa.
+
+## Asistente de voz
+
+`SpeechNavContext` integra `VoiceService`, una cola Singleton sobre `speechSynthesis`.
+Observer escucha foco, rutas y mensajes. La lectura disponible usa un recorrido accesible de `main`
+sin alterar la semántica ni sustituir lectores de pantalla instalados.

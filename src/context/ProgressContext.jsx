@@ -5,7 +5,7 @@ import { progressService } from '../features/contenidos/services/progressService
 
 const ProgressContext = createContext(null);
 
-/* oxlint-disable react(only-export-components) */
+/* oxlint-disable react/only-export-components */
 
 export function ProgressProvider({ children }) {
   const { user } = useAuth();

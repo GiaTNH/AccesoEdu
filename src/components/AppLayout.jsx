@@ -1,13 +1,28 @@
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
-/* oxlint-disable react(only-export-components) */
+/* oxlint-disable react/only-export-components */
 export function AppLayout({ children }) {
   const location = useLocation();
+  const scrollPositions = useRef(new Map());
+  const currentPath = useRef(location.pathname);
 
   useEffect(() => {
+    const rememberScrollPosition = () => {
+      scrollPositions.current.set(currentPath.current, window.scrollY);
+    };
+    window.addEventListener('scroll', rememberScrollPosition, { passive: true });
+    return () => window.removeEventListener('scroll', rememberScrollPosition);
+  }, []);
+
+  useEffect(() => {
+    if (currentPath.current !== location.pathname) {
+      scrollPositions.current.set(currentPath.current, window.scrollY);
+      currentPath.current = location.pathname;
+    }
+
     const titles = {
       '/dashboard': 'Panel',
       '/cursos': 'Cursos',
@@ -19,13 +34,19 @@ export function AppLayout({ children }) {
       '/accesibilidad': 'Accesibilidad',
       '/perfil': 'Perfil',
       '/admin': 'Administración',
+      '/reportes': 'Reportes',
+      '/suscripcion': 'Suscripción',
       '/docente/contenidos': 'Contenidos',
     };
     const title = titles[location.pathname] || 'AccesoEdu';
     document.title = `${title} | AccesoEdu`;
-    const el = document.getElementById('page-heading');
-    el?.focus();
-    announce(`Página nueva: ${title}`);
+
+    const savedScrollPosition = scrollPositions.current.get(location.pathname) || 0;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('page-heading')?.focus({ preventScroll: true });
+      window.scrollTo(0, savedScrollPosition);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [location.pathname]);
 
   // Compatibility: legacy pages still pass children; the application router

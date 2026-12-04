@@ -1,0 +1,5 @@
+[functions.registrar-institucion]
+verify_jwt = false
+
+[functions.crear-usuario]
+verify_jwt = true

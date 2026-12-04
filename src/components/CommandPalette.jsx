@@ -1,9 +1,10 @@
+/* oxlint-disable react/set-state-in-effect */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Award, Bell, BookOpen, CalendarDays, CircleHelp, ClipboardCheck,
-  LayoutDashboard, Search, Shield, User, Upload,
+  LayoutDashboard, Search, Shield, User, BarChart3, CreditCard,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -12,7 +13,6 @@ const COMMON = [
   { label: 'Mis cursos', path: '/cursos', icon: BookOpen, keywords: 'curso matrícula asignación' },
   { label: 'Accesibilidad', path: '/accesibilidad', icon: User, keywords: 'prefencias contraste fuente tema' },
   { label: 'Perfil', path: '/perfil', icon: User, keywords: 'usuario cuenta institución' },
-  { label: 'Ayuda', path: '/ayuda', icon: CircleHelp, keywords: 'soporte ayuda' },
   { label: 'Notificaciones', path: '/notificaciones', icon: Bell, keywords: 'avisos mensajes sin leer' },
 ];
 
@@ -21,14 +21,19 @@ const BY_ROLE = {
     { label: 'Tareas', path: '/tareas', icon: ClipboardCheck, keywords: 'entregas pendientes' },
     { label: 'Calificaciones', path: '/calificaciones', icon: Award, keywords: 'notas promedio retroalimentación' },
     { label: 'Calendario', path: '/calendario', icon: CalendarDays, keywords: 'agenda fechas límite' },
+    { label: 'Ayuda', path: '/ayuda', icon: CircleHelp, keywords: 'ayuda cursos' },
   ],
   docente: [
-    { label: 'Contenidos', path: '/docente/contenidos', icon: Upload, keywords: 'materiales subir publicar' },
     { label: 'Tareas y evaluaciones', path: '/tareas', icon: ClipboardCheck, keywords: 'actividad cuestionario' },
     { label: 'Por calificar', path: '/calificaciones', icon: Award, keywords: 'entregas notas' },
+    { label: 'Ayuda', path: '/ayuda', icon: CircleHelp, keywords: 'ayuda cursos' },
   ],
   admin: [
-    { label: 'Administración', path: '/admin', icon: Shield, keywords: 'usuarios crear invitación institución' },
+    { label: 'Usuarios', path: '/admin', icon: Shield, keywords: 'administración crear invitación' },
+    { label: 'Reportes', path: '/reportes', icon: BarChart3, keywords: 'participación rendimiento exportar csv pdf' },
+    { label: 'Suscripción', path: '/suscripcion', icon: CreditCard, keywords: 'plan vigencia usuarios renovar' },
+    { label: 'Calificaciones', path: '/calificaciones', icon: Award, keywords: 'estudiantes notas consulta' },
+    { label: 'Calendario', path: '/calendario', icon: CalendarDays, keywords: 'agenda fechas' },
   ],
 };
 
@@ -54,8 +59,9 @@ export function CommandPalette({ open, onClose }) {
     setQuery('');
     // oxlint-disable-next-line react(set-state-in-effect)
     setActiveIndex(0);
-    requestAnimationFrame(() => inputRef.current?.focus());
+    const focusFrame = requestAnimationFrame(() => inputRef.current?.focus());
     return () => {
+      cancelAnimationFrame(focusFrame);
       if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
     };
   }, [open]);
@@ -64,6 +70,19 @@ export function CommandPalette({ open, onClose }) {
     // oxlint-disable-next-line react(set-state-in-effect)
     setActiveIndex(index => Math.min(index, Math.max(0, filtered.length - 1)));
   }, [filtered.length]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleEscape = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onClose();
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [open, onClose]);
 
   const choose = action => {
     onClose();
@@ -86,11 +105,6 @@ export function CommandPalette({ open, onClose }) {
           first.focus();
         }
       }
-      return;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
       return;
     }
     if (event.key === 'ArrowDown') {

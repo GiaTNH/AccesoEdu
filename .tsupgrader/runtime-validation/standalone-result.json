@@ -1,0 +1,99 @@
+{
+  "planHash": "527200fe706f9b0071d0f5b40fe87691cecd613eefd42ce422aa1cbc4d32c5cd",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-04T03:28:33.1552951Z",
+  "retryCount": 1,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E proyecto_educativa@0.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v8.3.5 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u2713 2555 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\ndist/index.html                              1.15 kB \u2502 gzip:  0.53 kB\r\ndist/assets/index-DgzFjFxZ.css              47.87 kB \u2502 gzip: 10.40 kB\r\ndist/assets/courseVisibility-BoLqnfE1.js     0.27 kB \u2502 gzip:  0.17 kB\r\ndist/assets/rolldown-runtime-WkwZ5CU-.js     0.59 kB \u2502 gzip:  0.36 kB\r\ndist/assets/ProgressRing-gr_RVVJ4.js         0.80 kB \u2502 gzip:  0.47 kB\r\ndist/assets/assignmentService-C_c6Y9DM.js    1.02 kB \u2502 gzip:  0.38 kB\r\ndist/assets/useFeatureData-r697Leev.js       1.35 kB \u2502 gzip:  0.61 kB\r\ndist/assets/gradeService-B9B7k1Vh.js         1.53 kB \u2502 gzip:  0.59 kB\r\ndist/assets/Notificaciones-zv7yw-n2.js       1.56 kB \u2502 gzip:  0.75 kB\r\ndist/assets/courseService-obv1f1O4.js        2.34 kB \u2502 gzip:  0.91 kB\r\ndist/assets/youtube-DoJWb5N_.js              2.71 kB \u2502 gzip:  1.08 kB\r\ndist/assets/activityService-3oQbKUzC.js      2.79 kB \u2502 gzip:  0.92 kB\r\ndist/assets/Cuestionario-DGmDVLqr.js         4.73 kB \u2502 gzip:  1.96 kB\r\ndist/assets/Calendario-BOyHlkCw.js           6.56 kB \u2502 gzip:  2.39 kB\r\ndist/assets/Ayuda-DvjVFGGp.js                7.97 kB \u2502 gzip:  2.86 kB\r\ndist/assets/Perfil-CwhGMgYa.js               8.20 kB \u2502 gzip:  2.98 kB\r\ndist/assets/Tareas-GkSZ9I0q.js               9.65 kB \u2502 gzip:  3.22 kB\r\ndist/assets/Calificaciones-DVtmq8Vz.js      10.16 kB \u2502 gzip:  3.20 kB\r\ndist/assets/Dashboard-Kztk8NPL.js           12.86 kB \u2502 gzip:  3.92 kB\r\ndist/assets/Leccion-Cjz_W4SV.js             15.25 kB \u2502 gzip:  5.03 kB\r\ndist/assets/Accesibilidad-lPt9R9ou.js       16.93 kB \u2502 gzip:  4.70 kB\r\ndist/assets/Admin-D7L_zwav.js               17.65 kB \u2502 gzip:  5.41 kB\r\ndist/assets/DocenteContenidos-WeV23Apm.js   19.98 kB \u2502 gzip:  6.03 kB\r\ndist/assets/MisCursos-B41xFhDz.js           22.94 kB \u2502 gzip:  5.97 kB\r\ndist/assets/AppLayout-AeKSwru5.js           25.78 kB \u2502 gzip:  8.25 kB\r\ndist/assets/index-DSfZRRtQ.js               36.72 kB \u2502 gzip: 10.49 kB\r\ndist/assets/motion-Cbgb3IqW.js             170.82 kB \u2502 gzip: 57.82 kB\r\ndist/assets/supabase-Dg3zCikB.js           217.55 kB \u2502 gzip: 56.25 kB\r\ndist/assets/vendor-C04aLfU-.js             269.51 kB \u2502 gzip: 86.22 kB\r\n\r\n\u001B[32m\u2713 built in 985ms\u001B[39m\r\n",
+        "durationMs": 2320
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E proyecto_educativa@0.0.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.2 C:/Users/Giani Navarrete Higa/Documents/8VO CICLO/ARQ DE SOFT/proyecto_educativa\r\n\r\n\r\n Test Files  21 passed (21)\r\n      Tests  51 passed (51)\r\n   Start at  22:27:57\r\n   Duration  34.58s (environment 68%, tests 11%, setup 11%, import 9%, worker 1%)\r\n\r\nEnvironment  jsdom was created 21 times \u00B7 64.01s total, 68% of tracked time\r\n             create it once per worker with pool: \u0027vmThreads\u0027 (keeps per-file isolation) or isolate: false (shares it across files)\r\n             learn more: https://vitest.dev/guide/improving-performance#test-environments\r\n\r\n",
+        "durationMs": 35805,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 51,
+          "testsPassed": 51,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "home-route-200",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022es\u0022\u003E\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n    \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/favicon.svg\u0022 /\u003E\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n    \u003Ctitle\u003EAccesoEdu \u2013 Plataforma Educativa Accesible\u003C/title\u003E\n    \u003Clink rel=\u0022preconnect\u0022 href=\u0022https://fonts.googleapis.com\u0022\u003E\n    \u003Clink rel=\u0022preconnect\u0022 href=\u0022https://fonts.gstatic.com\u0022 crossorigin\u003E\n    \u003Clink href=\u0022https://fonts.googleapis.com/css2?family=Plus\u002BJakarta\u002BSans:wght@400;600;700;800\u0026display=swap\u0022 rel=\u0022stylesheet\u0022\u003E\n  \u003C/head\u003E\n  \u003Cbody\u003E\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\n  \u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v8.3.5\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m331\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://127.0.0.1:\u001B[1m5174\u001B[22m/\u001B[39m\r\n",
+        "durationMs": 602
+      }
+    ],
+    "executions": [
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\Giani Navarrete Higa\\Documents\\8VO CICLO\\ARQ DE SOFT\\proyecto_educativa",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\Giani Navarrete Higa\\Documents\\8VO CICLO\\ARQ DE SOFT\\proyecto_educativa",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "home-route-200",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "args": [
+          "./node_modules/vite/bin/vite.js",
+          "--host=127.0.0.1",
+          "--port=5174",
+          "--strictPort"
+        ],
+        "cwd": "C:\\Users\\Giani Navarrete Higa\\Documents\\8VO CICLO\\ARQ DE SOFT\\proyecto_educativa",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

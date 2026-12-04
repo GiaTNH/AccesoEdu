@@ -12,27 +12,27 @@ export default function Cuestionario() {
   const { cursoId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data: quizzes, loading, error } = useFeatureData(
+  const { data: quizzes, loading, error, warning } = useFeatureData(
     () => activityService.listQuizzes(cursoId),
-    [cursoId],
+    [user?.id, cursoId],
+    'quiz:list',
   );
   const quiz = quizzes[0];
   const questions = useMemo(
-    () => (quiz?.preguntas || []).sort((a, b) => (a.orden || 0) - (b.orden || 0)),
+    () => [...(quiz?.preguntas || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0)),
     [quiz],
   );
   const draftKey = `cuestionario:${user?.id}:${cursoId}`;
   const [step, setStep] = useRetainedState(`${draftKey}:step`, 0);
   const [answers, setAnswers] = useRetainedState(`${draftKey}:answers`, {});
-  const [paused, setPaused] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [paused, setPaused] = useRetainedState(`${draftKey}:paused`, false);
+  const [submitted, setSubmitted] = useRetainedState(`${draftKey}:submitted`, false);
+  const [result, setResult] = useRetainedState(`${draftKey}:result`, null);
   const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const question = questions[step];
-  const score = questions.filter(questionItem =>
-    questionItem.opciones?.some(option => option.letra === answers[questionItem.id] && option.es_correcta)
-  ).length;
-  const percentage = questions.length ? Math.round((score / questions.length) * 100) : 0;
+  const percentage = result?.puntaje_pct ?? 0;
 
   useEffect(() => {
     if (step >= questions.length && questions.length) setStep(questions.length - 1);
@@ -45,17 +45,20 @@ export default function Cuestionario() {
   };
 
   const handleNext = async () => {
-    if (!question || !answers[question.id]) return;
+    if (!question || !answers[question.id] || submitting) return;
     if (step < questions.length - 1) {
       setStep(step + 1);
       return;
     }
     setSubmitError('');
-    const result = await activityService.submit(quiz.id, answers);
-    if (!result.ok) {
-      setSubmitError(result.error);
+    setSubmitting(true);
+    const submission = await activityService.submitQuiz(quiz.id, answers);
+    setSubmitting(false);
+    if (!submission.ok) {
+      setSubmitError(submission.error);
       return;
     }
+    setResult(submission.data);
     setSubmitted(true);
     announce('Cuestionario enviado');
   };
@@ -64,6 +67,7 @@ export default function Cuestionario() {
     <AppLayout>
       {loading && <div className="card" role="status" aria-live="polite">Cargando cuestionario…</div>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {warning && <div className="alert alert-warn" role="status">{warning}</div>}
       {!loading && !error && questions.length === 0 && (
         <div className="empty-state">
           <p style={{ fontWeight: 700 }}>No hay cuestionarios disponibles</p>
@@ -74,7 +78,11 @@ export default function Cuestionario() {
         <div className="card" style={{ maxWidth: 560, margin: '40px auto', textAlign: 'center' }}>
           <div style={{ width: 100, margin: '0 auto 16px' }}><ProgressRing value={percentage} size={100} stroke={8} /></div>
           <h1 id="page-heading" tabIndex={-1} style={{ marginBottom: 8 }}>Cuestionario enviado</h1>
-          <p style={{ color: 'var(--text-sec)', marginBottom: 20 }}>Obtuviste {percentage}% ({score} de {questions.length}).</p>
+        <p style={{ color: 'var(--text-sec)', marginBottom: 8 }}>Obtuviste {percentage}%.</p>
+        <p className={`chip ${result?.aprobado ? 'chip-success' : 'chip-warn'}`} style={{ marginBottom: 20 }}>
+          {result?.aprobado ? 'Aprobado' : 'Sigue repasando'}
+          {result?.nota_minima_pct !== undefined && ` · mínimo ${result.nota_minima_pct}%`}
+        </p>
           <button className="btn btn-primary" onClick={() => navigate('/dashboard')}>Volver al panel</button>
         </div>
       )}
@@ -127,8 +135,8 @@ export default function Cuestionario() {
 
           {!paused && (
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="btn btn-primary" onClick={handleNext} disabled={!answers[question.id]}>
-                {step < questions.length - 1 ? 'Guardar y continuar' : 'Enviar cuestionario'}
+              <button className="btn btn-primary" onClick={handleNext} disabled={!answers[question.id] || submitting}>
+                {submitting ? 'Enviando…' : step < questions.length - 1 ? 'Guardar y continuar' : 'Enviar cuestionario'}
                 {step < questions.length - 1 ? <ChevronRight size={16} aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
               </button>
             </div>

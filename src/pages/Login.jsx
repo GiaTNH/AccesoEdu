@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, BookOpen, Accessibility, Users, Award, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Accessibility, Users, Award, ArrowRight, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { getAuthRedirect } from '../lib/authFlow';
+import { useAccessibility } from '../context/AccessibilityContext';
+import { useSpeechNav } from '../context/SpeechNavContext';
 
 const BENEFITS = [
   { icon: Users, text: 'Aprende a tu ritmo' },
@@ -20,6 +22,8 @@ export default function Login() {
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const { login }  = useAuth();
+  const { update } = useAccessibility();
+  const { enabled, supported, setEnabled } = useSpeechNav();
   const navigate   = useNavigate();
   const [searchParams] = useSearchParams();
   const recovering = searchParams.get('modo') === 'recuperar';
@@ -71,6 +75,22 @@ export default function Login() {
 
   return (
     <>
+      <button
+        type="button"
+        className="login-voice-button"
+        aria-pressed={enabled}
+        onClick={() => {
+          if (!supported) {
+            speak('Este navegador no admite síntesis de voz.');
+            return;
+          }
+          update('voiceGuide', !enabled);
+          setEnabled(!enabled);
+        }}
+      >
+        Activar asistente de voz
+        <span aria-hidden="true"> · Voz: {enabled ? 'activada' : 'desactivada'}</span>
+      </button>
       <a href="#login-form" className="skip-link">Saltar al formulario de inicio de sesión</a>
 
       <main className="login-root">
@@ -86,15 +106,8 @@ export default function Login() {
           <div className="login-orb login-orb-2" aria-hidden="true" />
           <div className="login-orb login-orb-3" aria-hidden="true" />
 
-          {/* Logo */}
           <div className="login-brand">
-            <div className="login-brand-icon" aria-hidden="true">
-              <BookOpen size={22} />
-            </div>
-            <div>
-              <span className="login-brand-name">AccesoEdu</span>
-              <span className="login-brand-sub">Plataforma educativa accesible</span>
-            </div>
+            <img className="login-brand-logo" src="/logo.png" alt="AccesoEdu" />
           </div>
 
           <h1 className="login-hero-title">
