@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS public.pending_auth_provisioning (
   institucion_id UUID NOT NULL REFERENCES public.instituciones(id) ON DELETE CASCADE,
   nombre VARCHAR(100) NOT NULL,
   rol VARCHAR(20) NOT NULL CHECK (rol IN ('estudiante','docente','admin')),
+  perfil_accesibilidad VARCHAR(32) NOT NULL DEFAULT 'standard'
+    CHECK (perfil_accesibilidad IN ('standard','external-reader','accesoedu-voice')),
   solicitante_id UUID REFERENCES public.usuarios(id) ON DELETE CASCADE,
   primer_admin BOOLEAN NOT NULL DEFAULT FALSE,
   creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -85,7 +87,17 @@ BEGIN
 
   INSERT INTO public.usuarios (id, institucion_id, nombre, rol)
   VALUES (NEW.id, v_pending.institucion_id, v_pending.nombre, v_pending.rol);
-  INSERT INTO public.preferencias_accesibilidad (usuario_id) VALUES (NEW.id);
+  IF v_pending.perfil_accesibilidad = 'external-reader' THEN
+    INSERT INTO public.preferencias_accesibilidad (
+      usuario_id, reducir_animaciones, resaltar_enlaces, lectura_sin_distracciones
+    ) VALUES (NEW.id, TRUE, TRUE, TRUE);
+  ELSIF v_pending.perfil_accesibilidad = 'accesoedu-voice' THEN
+    INSERT INTO public.preferencias_accesibilidad (
+      usuario_id, reducir_animaciones, lector_pantalla, guia_voz, lectura_sin_distracciones
+    ) VALUES (NEW.id, TRUE, TRUE, TRUE, TRUE);
+  ELSE
+    INSERT INTO public.preferencias_accesibilidad (usuario_id) VALUES (NEW.id);
+  END IF;
   RETURN NEW;
 END;
 $$;

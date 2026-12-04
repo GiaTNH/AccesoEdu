@@ -44,10 +44,21 @@ function shouldShowSplash() {
 }
 
 function AppRoutes() {
-  const { prefs } = useAccessibility();
+  const { prefs, loading: accessibilityLoading, loadError: accessibilityLoadError, retryLoad } = useAccessibility();
   const { user, loading } = useAuth();
   const location = useLocation();
 
+  if (!loading && user && accessibilityLoadError) {
+    return (
+      <div className="loading-route" role="alert" aria-live="assertive">
+        <p>{accessibilityLoadError}</p>
+        <button type="button" className="btn btn-primary" onClick={retryLoad}>Reintentar</button>
+      </div>
+    );
+  }
+  if (!loading && user && accessibilityLoading) {
+    return <div className="loading-route" role="status" aria-live="polite">Aplicando tus preferencias de accesibilidad…</div>;
+  }
   if (!loading && user?.debe_cambiar_contrasena && location.pathname !== '/establecer-contrasena') {
     return <Navigate to="/establecer-contrasena" replace />;
   }

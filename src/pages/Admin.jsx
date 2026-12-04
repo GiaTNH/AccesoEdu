@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Users, UserPlus, Edit2, UserX, CheckCircle, XCircle, GraduationCap,
+  Users, UserPlus, Edit2, UserX, CheckCircle, XCircle, GraduationCap, Accessibility,
   BookOpen, TrendingUp, Shield, X, Save,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRetainedState } from '../context/PageDraftContext';
 import { supabase } from '../lib/supabase';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
+import { INITIAL_ACCESSIBILITY_PROFILES } from '../features/accessibility/initialProfiles';
 
 const PLAN_LIMITS = { basico: 30, profesional: 150, enterprise: 500 };
 const PLAN_NAMES = { basico: 'Básico', profesional: 'Profesional', enterprise: 'Enterprise' };
@@ -136,10 +137,12 @@ export default function Admin() {
   const [statusMessage, setStatusMessage] = useState('');
   const [showAdd, setShowAdd] = useRetainedState(`admin:${user.id}:showAdd`, false);
   const [editingUser, setEditingUser] = useRetainedState(`admin:${user.id}:editingUser`, null);
+  const [accessibilityTarget, setAccessibilityTarget] = useState(null);
+  const [accessibilityProfile, setAccessibilityProfile] = useState('standard');
   const [temporaryPassword, setTemporaryPassword] = useState('');
   const [confirmTemporaryPassword, setConfirmTemporaryPassword] = useState('');
   const [form, setForm] = useRetainedState(`admin:${user.id}:form`, {
-    nombre: '', email: '', rol: 'estudiante', mode: 'invite',
+    nombre: '', email: '', rol: 'estudiante', mode: 'invite', accessibilityProfile: 'standard',
   });
 
   const loadAdminData = useCallback(async () => {
@@ -183,7 +186,7 @@ export default function Admin() {
   const filteredUsers = users.filter(account => filterRole === 'todos' || account.rol === filterRole);
 
   const resetForm = () => {
-    setForm({ nombre: '', email: '', rol: 'estudiante', mode: 'invite' });
+    setForm({ nombre: '', email: '', rol: 'estudiante', mode: 'invite', accessibilityProfile: 'standard' });
     setTemporaryPassword('');
     setConfirmTemporaryPassword('');
   };
@@ -213,6 +216,7 @@ export default function Admin() {
         nombre: form.nombre.trim(),
         email: form.email.trim().toLowerCase(),
         rol: form.rol,
+        accessibilityProfile: form.rol === 'estudiante' ? form.accessibilityProfile : 'standard',
         ...(form.mode === 'temporary' ? { password: temporaryPassword } : {}),
       },
     });
@@ -267,6 +271,35 @@ export default function Admin() {
 
   const toggleActive = async target => {
     await handleUpdate(target, { activo: !target.activo });
+  };
+
+  const handleSaveAccessibilityProfile = async event => {
+    event.preventDefault();
+    if (!accessibilityTarget) return;
+    setBusy(true);
+    setActionError('');
+    setStatusMessage('');
+    const { data, error } = await supabase.functions.invoke('crear-usuario', {
+      body: {
+        action: 'apply-accessibility-profile',
+        userId: accessibilityTarget.id,
+        profile: accessibilityProfile,
+      },
+    });
+    setBusy(false);
+    if (error || !data?.ok) {
+      setActionError(data?.error || (error
+        ? await getFunctionErrorMessage(error, 'No se pudo guardar el perfil inicial de accesibilidad.')
+        : 'No se pudo guardar el perfil inicial de accesibilidad.'));
+      return;
+    }
+
+    const message = `Preferencias iniciales guardadas para ${accessibilityTarget.nombre}.`;
+    setStatusMessage(message);
+    announce(message);
+    addNotif(message);
+    setAccessibilityTarget(null);
+    await loadUsers();
   };
 
   const stats = [
@@ -437,6 +470,21 @@ export default function Admin() {
                           >
                             <Edit2 size={13} aria-hidden="true" /> Rol
                           </button>
+                          {account.rol === 'estudiante' && account.activo && !account.last_sign_in_at && (
+                            <button
+                              className="btn btn-secondary"
+                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                              disabled={busy || isSelf}
+                              onClick={() => {
+                                setActionError('');
+                                setAccessibilityProfile('standard');
+                                setAccessibilityTarget(account);
+                              }}
+                              aria-label={`Preparar accesibilidad para ${account.nombre}`}
+                            >
+                              <Accessibility size={13} aria-hidden="true" /> Accesibilidad
+                            </button>
+                          )}
                           <button
                             className="btn"
                             disabled={busy || isSelf}
@@ -475,6 +523,25 @@ export default function Admin() {
                   {Object.entries(ROLES).map(([role, config]) => <option key={role} value={role}>{config.label}</option>)}
                 </select>
               </div>
+              {form.rol === 'estudiante' && (
+                <div className="form-group">
+                  <label htmlFor="student-accessibility-profile" className="form-label">Preferencias iniciales de accesibilidad</label>
+                  <select
+                    id="student-accessibility-profile"
+                    className="form-input"
+                    value={form.accessibilityProfile || 'standard'}
+                    onChange={event => setForm(current => ({ ...current, accessibilityProfile: event.target.value }))}
+                  >
+                    {INITIAL_ACCESSIBILITY_PROFILES.map(profile => (
+                      <option key={profile.value} value={profile.value}>{profile.label}</option>
+                    ))}
+                  </select>
+                  <span className="form-hint">Se aplican antes del primer ingreso. El alumno podrá cambiarlas luego; no se guarda ningún diagnóstico.</span>
+                  <span className="form-hint">
+                    {INITIAL_ACCESSIBILITY_PROFILES.find(profile => profile.value === (form.accessibilityProfile || 'standard'))?.description}
+                  </span>
+                </div>
+              )}
               <div className="form-group">
                 <label htmlFor="user-mode" className="form-label">Método de acceso</label>
                 <select id="user-mode" className="form-input" value={form.mode} onChange={event => setForm(current => ({ ...current, mode: event.target.value }))}>
@@ -502,6 +569,44 @@ export default function Admin() {
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowAdd(false)}>Cancelar</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
                   <UserPlus size={15} aria-hidden="true" /> {busy ? 'Procesando…' : form.mode === 'invite' ? 'Enviar invitación' : 'Crear usuario'}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {accessibilityTarget && (
+          <Modal
+            title={`Preferencias iniciales: ${accessibilityTarget.nombre}`}
+            onClose={() => setAccessibilityTarget(null)}
+          >
+            <form onSubmit={handleSaveAccessibilityProfile}>
+              <p className="form-hint" style={{ marginBottom: 14 }}>
+                Solo se puede preparar antes del primer ingreso. El estudiante podrá cambiar estas preferencias después. Esto no activa el lector del dispositivo.
+              </p>
+              <div className="form-group">
+                <label htmlFor="existing-student-accessibility-profile" className="form-label">Perfil inicial</label>
+                <select
+                  id="existing-student-accessibility-profile"
+                  className="form-input"
+                  value={accessibilityProfile}
+                  onChange={event => setAccessibilityProfile(event.target.value)}
+                >
+                  {INITIAL_ACCESSIBILITY_PROFILES.map(profile => (
+                    <option key={profile.value} value={profile.value}>{profile.label}</option>
+                  ))}
+                </select>
+                <span className="form-hint">
+                  {INITIAL_ACCESSIBILITY_PROFILES.find(profile => profile.value === accessibilityProfile)?.description}
+                </span>
+              </div>
+              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setAccessibilityTarget(null)}>Cancelar</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
+                  <Save size={15} aria-hidden="true" /> {busy ? 'Guardando…' : 'Guardar preferencias'}
                 </button>
               </div>
             </form>
