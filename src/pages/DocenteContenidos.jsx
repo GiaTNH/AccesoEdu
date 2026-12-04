@@ -475,9 +475,6 @@ export default function DocenteContenidos() {
             </label>
             <section className="card" aria-labelledby="course-lessons-heading" style={{ marginBottom: 20 }}>
               <h2 id="course-lessons-heading" style={{ fontWeight: 800, marginBottom: 8 }}>Módulos y lecciones</h2>
-              <p style={{ color: 'var(--text-sec)', marginBottom: 16 }}>
-                Las lecciones que agregues aquí son las que aparecerán en el contador del curso y en la ruta de aprendizaje.
-              </p>
               {structureError && <p role="alert" className="alert alert-error">{structureError}</p>}
               {structureMessage && <p role="status" className="alert alert-success">{structureMessage}</p>}
               <div style={{ display: 'grid', gap: 12, marginBottom: 20 }}>
