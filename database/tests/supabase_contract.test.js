@@ -8,6 +8,7 @@ const users = read('database/migrations/0004_sp_functions.sql');
 const signup = read('database/migrations/0002b_pending_auth_provisioning.sql');
 const initialAccessibilityProfiles = read('database/migrations/20261208_initial_accessibility_profiles.sql');
 const accessibilityPermissions = read('database/migrations/20261209_service_role_accessibility_permissions.sql');
+const quizSingleAttempt = read('database/migrations/20261210_quiz_single_attempt.sql');
 const activity = read('database/migrations/0005_sp_functions_rest.sql');
 const workflows = read('database/migrations/20261203_academic_workflows.sql');
 const registration = read('supabase/functions/registrar-institucion/index.ts');
@@ -83,6 +84,14 @@ describe('Supabase migration contract', () => {
     expect(userProvisioning).toMatch(/auth\.getUser\(token\)/);
     expect(userProvisioning).toMatch(/actor\.rol !== 'admin'/);
     expect(activity).toMatch(/i\.curso_id=a\.curso_id AND i\.estudiante_id=auth\.uid\(\)/i);
+  });
+
+  it('prevents a student from creating a second attempt for a quiz', () => {
+    expect(quizSingleAttempt).toMatch(/CREATE OR REPLACE FUNCTION public\.prevent_quiz_resubmission/i);
+    expect(quizSingleAttempt).toMatch(/FROM public\.cuestionarios[\s\S]*?FOR UPDATE/i);
+    expect(quizSingleAttempt).toMatch(/attempt\.estudiante_id = NEW\.estudiante_id/i);
+    expect(quizSingleAttempt).toMatch(/attempt\.cuestionario_id = NEW\.cuestionario_id/i);
+    expect(quizSingleAttempt).toMatch(/CREATE TRIGGER prevent_quiz_resubmission[\s\S]*?BEFORE INSERT ON public\.intentos_cuestionario/i);
   });
 
   it('applies initial profiles and preserves untouched preferences when admins edit students', () => {
