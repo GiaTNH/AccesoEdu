@@ -91,6 +91,8 @@ describe('Supabase migration contract', () => {
     expect(userProvisioning).toMatch(/perfil_accesibilidad: rol === 'estudiante' \? accessibilityProfile : 'standard'/);
     expect(userProvisioning).toMatch(/body\.action === 'get-accessibility-preferences'/);
     expect(userProvisioning).toMatch(/body\.action === 'update-accessibility-preferences'/);
+    expect(userProvisioning).toMatch(/\.select\('\*'\)[\s\S]*?\.maybeSingle\(\)/);
+    expect(userProvisioning).toMatch(/Error al cargar preferencias de accesibilidad del estudiante/);
     expect(userProvisioning).toMatch(/\.update\(\{ \.\.\.updates, actualizado_en:/);
     expect(userProvisioning).toMatch(/target\.rol !== 'estudiante'/);
     expect(userProvisioning).toMatch(/last_sign_in_at: authAccounts\.get\(profile\.id\)/);
