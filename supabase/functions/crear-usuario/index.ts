@@ -152,7 +152,11 @@ Deno.serve(async (request) => {
         .order('creado_en', { ascending: false });
       if (profilesError) return jsonResponse({ error: 'No se pudo cargar la lista de usuarios.' }, 500);
 
-      const authAccounts = new Map<string, { email: string; lastSignInAt: string | null }>();
+      const authAccounts = new Map<string, {
+        email: string;
+        lastSignInAt: string | null;
+        emailConfirmedAt: string | null;
+      }>();
       const pendingIds = new Set((profiles || []).map((profile) => profile.id));
       for (let page = 1; pendingIds.size > 0; page += 1) {
         const { data: authUsers, error: listError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -162,6 +166,7 @@ Deno.serve(async (request) => {
             authAccounts.set(authUser.id, {
               email: authUser.email || '',
               lastSignInAt: authUser.last_sign_in_at || null,
+              emailConfirmedAt: authUser.email_confirmed_at || null,
             });
           }
         }
@@ -173,8 +178,45 @@ Deno.serve(async (request) => {
           ...profile,
           email: authAccounts.get(profile.id)?.email || '',
           last_sign_in_at: authAccounts.get(profile.id)?.lastSignInAt || null,
+          email_confirmed_at: authAccounts.get(profile.id)?.emailConfirmedAt || null,
         })),
       });
+    }
+
+    if (body.action === 'resend-invitation') {
+      const userId = typeof body.userId === 'string' ? body.userId : '';
+      const { data: target, error: targetError } = await admin.from('usuarios')
+        .select('id')
+        .eq('id', userId)
+        .eq('institucion_id', actor.institucion_id)
+        .maybeSingle();
+      if (targetError) return jsonResponse({ error: 'No se pudo validar el usuario.' }, 500);
+      if (!target) return jsonResponse({ error: 'El usuario no existe en tu institución.' }, 404);
+
+      const { data: authAccount, error: authAccountError } = await admin.auth.admin.getUserById(target.id);
+      if (authAccountError || !authAccount.user?.email) {
+        return jsonResponse({ error: 'No se pudo obtener el correo de este usuario.' }, 404);
+      }
+      if (authAccount.user.email_confirmed_at) {
+        return jsonResponse({ error: 'Este usuario ya confirmó su correo. Debe usar la opción para restablecer su contraseña.' }, 409);
+      }
+
+      const redirectTo = getAppRedirectUrl('/establecer-contrasena');
+      if (!redirectTo) {
+        return jsonResponse({ error: 'Falta configurar APP_URL para las invitaciones.' }, 500);
+      }
+      const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(
+        authAccount.user.email,
+        { redirectTo },
+      );
+      if (invitationError || !invitation.user) {
+        console.error('User invitation resend failed', {
+          code: invitationError?.code,
+          status: invitationError?.status,
+        });
+        return jsonResponse({ error: 'No se pudo reenviar la invitación. Verifica la configuración de correo.' }, 409);
+      }
+      return jsonResponse({ ok: true });
     }
 
     if (body.action === 'get-accessibility-preferences'
