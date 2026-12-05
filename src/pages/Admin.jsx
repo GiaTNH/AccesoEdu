@@ -289,22 +289,24 @@ export default function Admin() {
     return true;
   };
 
-  const handleResendInvitation = async target => {
+  const handleSendAccessEmail = async target => {
     setBusy(true);
     setActionError('');
     setStatusMessage('');
     const { data, error } = await supabase.functions.invoke('crear-usuario', {
-      body: { action: 'resend-invitation', userId: target.id },
+      body: { action: 'resend-access-email', userId: target.id },
     });
     setBusy(false);
     if (error || !data?.ok) {
       setActionError(data?.error || (error
-        ? await getFunctionErrorMessage(error, 'No se pudo reenviar la invitación.')
-        : 'No se pudo reenviar la invitación.'));
+        ? await getFunctionErrorMessage(error, 'No se pudo enviar el correo de acceso.')
+        : 'No se pudo enviar el correo de acceso.'));
       return;
     }
 
-    const message = `Se reenvió la invitación a ${target.email}.`;
+    const message = data.emailType === 'invitation'
+      ? `Se reenvió la invitación a ${target.email}.`
+      : `Se envió un enlace para restablecer la contraseña a ${target.email}.`;
     setStatusMessage(message);
     announce(message);
     addNotif(message);
@@ -767,15 +769,18 @@ export default function Admin() {
                 </select>
               </div>
               {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
-              {editingUser.email && !editingUser.email_confirmed_at && (
+              {editingUser.email && (
                 <button
                   type="button"
                   className="btn btn-secondary"
                   style={{ width: '100%', marginBottom: 12 }}
                   disabled={busy}
-                  onClick={() => handleResendInvitation(editingUser)}
+                  onClick={() => handleSendAccessEmail(editingUser)}
                 >
-                  <Mail size={15} aria-hidden="true" /> {busy ? 'Enviando…' : 'Reenviar invitación'}
+                  <Mail size={15} aria-hidden="true" />
+                  {busy ? 'Enviando…' : editingUser.email_confirmed_at
+                    ? 'Enviar enlace para restablecer contraseña'
+                    : 'Reenviar invitación'}
                 </button>
               )}
               <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
