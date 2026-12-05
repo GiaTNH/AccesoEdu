@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   listEnrollments: vi.fn(),
   enrollStudents: vi.fn(),
   withdrawStudent: vi.fn(),
+  listCourseMaterials: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }));
@@ -43,6 +44,9 @@ vi.mock('../features/matriculas/services/enrollmentService', () => ({
     enroll: mocks.enrollStudents,
     withdraw: mocks.withdrawStudent,
   },
+}));
+vi.mock('../features/contenidos/services/contentService', () => ({
+  contentService: { listByCourse: mocks.listCourseMaterials },
 }));
 
 import { PageDraftProvider } from '../context/PageDraftContext';
@@ -75,6 +79,7 @@ describe('admin course creation form', () => {
     mocks.listEnrollments.mockResolvedValue({ ok: true, data: [] });
     mocks.enrollStudents.mockResolvedValue({ ok: true, data: 1 });
     mocks.withdrawStudent.mockResolvedValue({ ok: true });
+    mocks.listCourseMaterials.mockResolvedValue({ ok: true, data: [] });
   });
 
   afterEach(() => cleanup());
@@ -291,5 +296,39 @@ describe('admin course creation form', () => {
     await waitFor(() => {
       expect(mocks.enrollStudents).toHaveBeenCalledWith('course-4', ['student-1']);
     });
+  });
+
+  it('shows published course materials to enrolled students', async () => {
+    mocks.user = { id: 'student-materials-1', rol: 'estudiante' };
+    mocks.listCourses.mockResolvedValue({
+      ok: true,
+      data: [{
+        id: 'course-materials-1',
+        titulo: 'Matemática',
+        descripcion: 'Álgebra y ecuaciones.',
+        estado: 'publicado',
+        inscripciones: [{ estudiante_id: mocks.user.id, estado: 'activa' }],
+      }],
+    });
+    mocks.listCourseMaterials.mockResolvedValue({
+      ok: true,
+      data: [{
+        id: 'material-text-1',
+        curso_id: 'course-materials-1',
+        tipo: 'texto',
+        titulo: 'Semana 1 - Ecuaciones',
+        descripcion: 'Resuelve ecuaciones lineales paso a paso.',
+        publicado: true,
+      }],
+    });
+    renderCoursesPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Matemática: Ver curso' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Matemática' });
+    expect(await within(dialog).findByRole('heading', { name: 'Materiales de aprendizaje' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('heading', { name: 'Semana 1 - Ecuaciones' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Resuelve ecuaciones lineales paso a paso.')).toBeInTheDocument();
+    expect(mocks.listCourseMaterials).toHaveBeenCalledWith('course-materials-1');
   });
 });
