@@ -1,5 +1,5 @@
 /* oxlint-disable react/set-state-in-effect */
-import { Atom, BookOpen, Clock3, Code2, FlaskConical, Landmark, Languages, Palette, Plus, Search, Sigma, Tag, X } from 'lucide-react';
+import { Atom, BookOpen, Clock3, Code2, ExternalLink, FileText, FlaskConical, Image as ImageIcon, Landmark, Languages, Music2, Palette, Play, Plus, Search, Sigma, Tag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AppLayout } from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
@@ -8,9 +8,11 @@ import { useRetainedState } from '../context/PageDraftContext';
 import { courseService } from '../features/courses/services/courseService';
 import { assignmentService } from '../features/asignaciones/services/assignmentService';
 import { enrollmentService } from '../features/matriculas/services/enrollmentService';
+import { contentService } from '../features/contenidos/services/contentService';
 import { getVisibleCoursesForUser } from '../features/courses/utils/courseVisibility';
 import { getCourseTheme } from '../features/courses/utils/courseTheme';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
+import { youtubeEmbedUrl } from '../shared/lib/youtube';
 import { useEffect, useRef, useState } from 'react';
 import { announce } from '../components/AppLayout';
 
@@ -58,6 +60,16 @@ const COURSE_CATEGORIES = [
   'Otro',
 ];
 
+function getSafeResourceUrl(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export default function MisCursos() {
   const { user } = useAuth();
   const location = useLocation();
@@ -104,6 +116,18 @@ export default function MisCursos() {
   const viewingCourse = visibleCourses.find(course => course.id === activeViewingCourseId);
   const hasViewingCourse = Boolean(viewingCourse);
   const currentViewingCourseId = viewingCourse?.id;
+  const {
+    data: courseMaterials,
+    loading: courseMaterialsLoading,
+    error: courseMaterialsError,
+    warning: courseMaterialsWarning,
+  } = useFeatureData(
+    () => user?.rol === 'estudiante' && currentViewingCourseId
+      ? contentService.listByCourse(currentViewingCourseId)
+      : Promise.resolve({ ok: true, data: [] }),
+    [user?.id, user?.rol, currentViewingCourseId],
+    'student:course-materials',
+  );
 
   useEffect(() => {
     if (user?.rol !== 'admin' || loading || !requestedCourseId || !viewingCourse) return;
@@ -555,6 +579,115 @@ export default function MisCursos() {
                   {viewingCourse.categoria && <span><Tag size={14} aria-hidden="true" /> {viewingCourse.categoria}</span>}
                   {viewingCourse.duracion_texto && <span><Clock3 size={14} aria-hidden="true" /> {viewingCourse.duracion_texto}</span>}
                 </div>
+                {user?.rol === 'estudiante' && (
+                  <section className="student-course-materials" aria-labelledby="student-course-materials-title">
+                    <header className="student-course-materials-heading">
+                      <div>
+                        <p className="course-create-eyebrow">RECURSOS DEL CURSO</p>
+                        <h3 id="student-course-materials-title">Materiales de aprendizaje</h3>
+                      </div>
+                      {!courseMaterialsLoading && !courseMaterialsError && (
+                        <span className="chip chip-purple">{courseMaterials.length} recursos</span>
+                      )}
+                    </header>
+                    {courseMaterialsLoading && <p className="student-course-materials-message" role="status">Cargando materiales del curso…</p>}
+                    {courseMaterialsError && <p className="alert alert-error" role="alert">{courseMaterialsError}</p>}
+                    {courseMaterialsWarning && <p className="alert alert-warn" role="status">{courseMaterialsWarning}</p>}
+                    {!courseMaterialsLoading && !courseMaterialsError && courseMaterials.length === 0 && (
+                      <div className="student-course-materials-empty">
+                        <BookOpen size={22} aria-hidden="true" />
+                        <p>El docente todavía no ha publicado materiales para este curso.</p>
+                      </div>
+                    )}
+                    {!courseMaterialsLoading && !courseMaterialsError && courseMaterials.length > 0 && (
+                      <div className="student-course-materials-list">
+                        {courseMaterials.map(material => {
+                          const resourceUrl = getSafeResourceUrl(material.signed_url || material.url);
+                          const subtitlesUrl = getSafeResourceUrl(material.subtitulos_url);
+                          const embedUrl = material.tipo === 'youtube' ? youtubeEmbedUrl(material.url) : null;
+                          const MaterialIcon = ({
+                            texto: FileText,
+                            imagen: ImageIcon,
+                            audio: Music2,
+                            video: Play,
+                            youtube: Play,
+                          })[material.tipo] || ExternalLink;
+                          return (
+                            <article key={material.id} className="student-course-material">
+                              <div className="student-course-material-icon" aria-hidden="true"><MaterialIcon size={18} /></div>
+                              <div className="student-course-material-copy">
+                                <span className="chip chip-purple">{material.tipo}</span>
+                                <h4>{material.titulo}</h4>
+                                {material.tipo === 'texto' && material.descripcion && (
+                                  <p className="student-course-material-description">{material.descripcion}</p>
+                                )}
+                                {material.tipo === 'imagen' && resourceUrl && (
+                                  <img
+                                    className="student-course-material-image"
+                                    src={resourceUrl}
+                                    alt={material.texto_alternativo || material.titulo}
+                                    loading="lazy"
+                                  />
+                                )}
+                                {material.tipo === 'audio' && resourceUrl && (
+                                  <audio className="student-course-material-player" controls preload="none" aria-label={`Audio: ${material.titulo}`}>
+                                    <source src={resourceUrl} />
+                                  </audio>
+                                )}
+                                {material.tipo === 'video' && resourceUrl && (
+                                  <video className="student-course-material-player" controls preload="metadata" aria-label={`Video: ${material.titulo}`}>
+                                    <source src={resourceUrl} />
+                                    {subtitlesUrl && <track kind="captions" src={subtitlesUrl} srcLang="es" label="Subtítulos en español" default />}
+                                  </video>
+                                )}
+                                {embedUrl && (
+                                  <div className="student-course-video-embed">
+                                    <iframe
+                                      src={embedUrl}
+                                      title={`Video: ${material.titulo}`}
+                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                      allowFullScreen
+                                      referrerPolicy="strict-origin-when-cross-origin"
+                                    />
+                                  </div>
+                                )}
+                                {material.transcripcion && material.tipo !== 'texto' && (
+                                  <details className="student-course-material-transcript">
+                                    <summary>Leer transcripción</summary>
+                                    <p>{material.transcripcion}</p>
+                                  </details>
+                                )}
+                                {resourceUrl && material.tipo !== 'texto' && material.tipo !== 'imagen' && material.tipo !== 'audio' && material.tipo !== 'video' && material.tipo !== 'youtube' && (
+                                  <a className="btn btn-secondary student-course-material-link" href={resourceUrl} target="_blank" rel="noreferrer">
+                                    Abrir recurso <ExternalLink size={15} aria-hidden="true" />
+                                  </a>
+                                )}
+                                {resourceUrl && material.tipo === 'imagen' && (
+                                  <a className="btn btn-secondary student-course-material-link" href={resourceUrl} target="_blank" rel="noreferrer">
+                                    Abrir imagen <ExternalLink size={15} aria-hidden="true" />
+                                  </a>
+                                )}
+                                {resourceUrl && ['audio', 'video'].includes(material.tipo) && (
+                                  <a className="btn btn-secondary student-course-material-link" href={resourceUrl} target="_blank" rel="noreferrer">
+                                    Abrir archivo <ExternalLink size={15} aria-hidden="true" />
+                                  </a>
+                                )}
+                                {material.tipo === 'youtube' && resourceUrl && (
+                                  <a className="btn btn-secondary student-course-material-link" href={resourceUrl} target="_blank" rel="noreferrer">
+                                    Ver en YouTube <ExternalLink size={15} aria-hidden="true" />
+                                  </a>
+                                )}
+                                {!resourceUrl && !material.descripcion && !material.transcripcion && (
+                                  <p className="student-course-material-description">El recurso no está disponible en este momento.</p>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
                 {user?.rol === 'admin' && (
                   <section aria-label="Gestión académica del curso" style={{ display: 'grid', gap: 18, marginTop: 24 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
