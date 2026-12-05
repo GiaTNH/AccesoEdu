@@ -104,7 +104,7 @@ export const activityService = {
     let query = supabase
       .from('cuestionarios')
       .select(`
-        id,titulo,tiempo_limite_minutos,
+        id,titulo,tiempo_limite_minutos,nota_minima_pct,
         preguntas(id,enunciado,tipo,orden,opciones(id,letra,texto))
       `)
       .eq('curso_id', courseId)
@@ -122,6 +122,20 @@ export const activityService = {
       .in('curso_id', courseIds)
       .order('creado_en', { ascending: true });
     return error ? { ok: false, error: error.message } : { ok: true, data: data || [] };
+  },
+  async getQuizAttempt(quizId, studentId) {
+    if (!supabase) return { ok: false, error: 'El servicio no está configurado.' };
+    const { data, error } = await supabase
+      .from('intentos_cuestionario')
+      .select('id,puntaje_pct,aprobado,realizado_en')
+      .eq('cuestionario_id', quizId)
+      .eq('estudiante_id', studentId)
+      .order('realizado_en', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return error
+      ? { ok: false, error: error.message }
+      : { ok: true, data: data ? [data] : [] };
   },
   async listByCourse(courseId) {
     if (!supabase) return { ok: false, error: 'El servicio no está configurado.' };

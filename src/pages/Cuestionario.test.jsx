@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 const mocks = vi.hoisted(() => ({
   user: { id: 'student-quiz-1', rol: 'estudiante' },
   listQuizzes: vi.fn(),
+  getQuizAttempt: vi.fn(),
   submitQuiz: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock('../components/AppLayout', () => ({
 vi.mock('../features/actividades/services/activityService', () => ({
   activityService: {
     listQuizzes: mocks.listQuizzes,
+    getQuizAttempt: mocks.getQuizAttempt,
     submitQuiz: mocks.submitQuiz,
   },
 }));
@@ -27,6 +29,7 @@ describe('student quiz submission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    mocks.user = { id: 'student-quiz-1', rol: 'estudiante' };
     mocks.listQuizzes.mockResolvedValue({
       ok: true,
       data: [{
@@ -43,6 +46,7 @@ describe('student quiz submission', () => {
         }],
       }],
     });
+    mocks.getQuizAttempt.mockResolvedValue({ ok: true, data: [] });
     mocks.submitQuiz.mockResolvedValue({
       ok: true,
       data: { puntaje_pct: 75, aprobado: true, nota_minima_pct: 50 },
@@ -87,6 +91,35 @@ describe('student quiz submission', () => {
 
     expect(await screen.findByRole('heading', { name: 'Evaluación inicial' })).toBeInTheDocument();
     expect(mocks.listQuizzes).toHaveBeenCalledWith('course-1', 'quiz-2');
+  });
+
+  it('shows the saved result and prevents another attempt when the quiz was already submitted', async () => {
+    mocks.user = { id: 'student-with-existing-attempt', rol: 'estudiante' };
+    mocks.getQuizAttempt.mockResolvedValueOnce({
+      ok: true,
+      data: [{
+        id: 'attempt-1',
+        puntaje_pct: 80,
+        aprobado: true,
+        realizado_en: '2026-12-05T00:00:00Z',
+      }],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/cuestionario/course-1/quiz-1']}>
+        <PageDraftProvider>
+          <Routes>
+            <Route path="/cuestionario/:cursoId/:quizId" element={<Cuestionario />} />
+          </Routes>
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Obtuviste 80%.')).toBeInTheDocument();
+    expect(screen.getByText('Este cuestionario ya fue respondido y evaluado; no puedes volver a enviarlo.')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(mocks.submitQuiz).not.toHaveBeenCalled();
+    expect(mocks.getQuizAttempt).toHaveBeenCalledWith('quiz-1', 'student-with-existing-attempt');
   });
 
   it('announces the question as the answer group label and supports arrow-key option selection', async () => {

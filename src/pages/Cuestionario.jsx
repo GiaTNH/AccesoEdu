@@ -25,6 +25,19 @@ export default function Cuestionario() {
     'quiz:list',
   );
   const quiz = quizzes[0];
+  const {
+    data: quizAttempts,
+    loading: attemptLoading,
+    error: attemptError,
+    warning: attemptWarning,
+    reload: reloadAttempt,
+  } = useFeatureData(
+    () => quiz && user?.id
+      ? activityService.getQuizAttempt(quiz.id, user.id)
+      : Promise.resolve({ ok: true, data: [] }),
+    [user?.id, quiz?.id],
+    'quiz:attempt',
+  );
   const questions = useMemo(
     () => [...(quiz?.preguntas || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0)),
     [quiz],
@@ -35,6 +48,11 @@ export default function Cuestionario() {
   const [submitted, setSubmitted] = useRetainedState(`${draftKey}:submitted`, false);
   const [result, setResult] = useRetainedState(`${draftKey}:result`, null);
   const [deadline, setDeadline] = useRetainedState(`${draftKey}:deadline`, null);
+  const existingAttempt = quizAttempts[0];
+  const hasCompleted = submitted || Boolean(existingAttempt);
+  const completedResult = result || existingAttempt;
+  const pageLoading = loading || (attemptLoading && !submitted);
+  const pageError = error || (!submitted && (attemptError || attemptWarning));
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(null);
@@ -44,7 +62,7 @@ export default function Cuestionario() {
   const optionRefs = useRef([]);
 
   const question = questions[step];
-  const percentage = result?.puntaje_pct ?? 0;
+  const percentage = completedResult?.puntaje_pct ?? 0;
   const timeLimitSeconds = Number(quiz?.tiempo_limite_minutos) * 60;
   const hasTimeLimit = Number.isFinite(timeLimitSeconds) && timeLimitSeconds > 0;
   const timeExpired = remainingSeconds === 0;
@@ -59,12 +77,12 @@ export default function Cuestionario() {
   }, [step]);
 
   useEffect(() => {
-    if (!quiz || submitted || !hasTimeLimit || deadline) return;
+    if (!quiz || hasCompleted || attemptLoading || attemptError || !hasTimeLimit || deadline) return;
     setDeadline(Date.now() + timeLimitSeconds * 1000);
-  }, [deadline, hasTimeLimit, quiz, setDeadline, submitted, timeLimitSeconds]);
+  }, [attemptError, attemptLoading, deadline, hasCompleted, hasTimeLimit, quiz, setDeadline, timeLimitSeconds]);
 
   useEffect(() => {
-    if (!quiz || submitted || !hasTimeLimit || !deadline) {
+    if (!quiz || hasCompleted || attemptLoading || attemptError || !hasTimeLimit || !deadline) {
       setRemainingSeconds(null);
       return undefined;
     }
@@ -75,7 +93,7 @@ export default function Cuestionario() {
     updateRemainingTime();
     const intervalId = window.setInterval(updateRemainingTime, 1000);
     return () => window.clearInterval(intervalId);
-  }, [deadline, hasTimeLimit, quiz, submitted]);
+  }, [attemptError, attemptLoading, deadline, hasCompleted, hasTimeLimit, quiz]);
 
   const selectAnswer = (option) => {
     if (!question || timeExpired || submitting) return;
@@ -84,7 +102,7 @@ export default function Cuestionario() {
   };
 
   const submitAttempt = useCallback(async () => {
-    if (!quiz || submitted || submitLockRef.current) return;
+    if (!quiz || hasCompleted || submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitError('');
     setSubmitting(true);
@@ -92,10 +110,12 @@ export default function Cuestionario() {
       const submission = await activityService.submitQuiz(quiz.id, answers);
       if (!submission.ok) {
         setSubmitError(submission.error);
+        await reloadAttempt();
         return;
       }
       setResult(submission.data);
       setSubmitted(true);
+      void reloadAttempt();
       announce('Cuestionario enviado');
     } catch (submissionError) {
       setSubmitError(submissionError instanceof Error ? submissionError.message : 'No se pudo enviar el cuestionario.');
@@ -103,11 +123,11 @@ export default function Cuestionario() {
       submitLockRef.current = false;
       setSubmitting(false);
     }
-  }, [answers, quiz, setResult, setSubmitted, submitted]);
+  }, [answers, hasCompleted, quiz, reloadAttempt, setResult, setSubmitted]);
 
   useEffect(() => {
-    if (timeExpired && !submitted) void submitAttempt();
-  }, [submitAttempt, submitted, timeExpired]);
+    if (timeExpired && !hasCompleted) void submitAttempt();
+  }, [hasCompleted, submitAttempt, timeExpired]);
 
   const handleNext = () => {
     if (!question || !answers[question.id] || submitting || timeExpired) return;
@@ -144,28 +164,34 @@ export default function Cuestionario() {
 
   return (
     <AppLayout>
-      {loading && <div className="card" role="status" aria-live="polite">Cargando cuestionario…</div>}
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {pageLoading && <div className="card" role="status" aria-live="polite">Cargando cuestionario…</div>}
+      {pageError && <div className="alert alert-error" role="alert">{pageError}</div>}
       {warning && <div className="alert alert-warn" role="status">{warning}</div>}
-      {!loading && !error && questions.length === 0 && (
+      {!pageLoading && !pageError && questions.length === 0 && (
         <div className="empty-state">
           <p style={{ fontWeight: 700 }}>No hay cuestionarios disponibles</p>
           <p style={{ color: 'var(--text-sec)' }}>El docente todavía no publicó una evaluación para este curso.</p>
         </div>
       )}
-      {!loading && submitted && (
+      {!pageLoading && hasCompleted && (
         <div className="card" style={{ maxWidth: 560, margin: '40px auto', textAlign: 'center' }}>
           <div style={{ width: 100, margin: '0 auto 16px' }}><ProgressRing value={percentage} size={100} stroke={8} /></div>
           <h1 id="page-heading" tabIndex={-1} style={{ marginBottom: 8 }}>Cuestionario enviado</h1>
-        <p style={{ color: 'var(--text-sec)', marginBottom: 8 }}>Obtuviste {percentage}%.</p>
-        <p className={`chip ${result?.aprobado ? 'chip-success' : 'chip-warn'}`} style={{ marginBottom: 20 }}>
-          {result?.aprobado ? 'Aprobado' : 'Sigue repasando'}
-          {result?.nota_minima_pct !== undefined && ` · mínimo ${result.nota_minima_pct}%`}
-        </p>
+          <p style={{ color: 'var(--text-sec)', marginBottom: 8 }}>Obtuviste {percentage}%.</p>
+          <p className={`chip ${completedResult?.aprobado ? 'chip-success' : 'chip-warn'}`} style={{ marginBottom: 20 }}>
+            {completedResult?.aprobado ? 'Aprobado' : 'Sigue repasando'}
+            {(completedResult?.nota_minima_pct ?? quiz?.nota_minima_pct) !== undefined
+              && ` · mínimo ${completedResult?.nota_minima_pct ?? quiz.nota_minima_pct}%`}
+          </p>
+          {!submitted && existingAttempt && (
+            <p style={{ color: 'var(--text-sec)', marginBottom: 20 }}>
+              Este cuestionario ya fue respondido y evaluado; no puedes volver a enviarlo.
+            </p>
+          )}
           <button className="btn btn-primary" onClick={() => navigate('/dashboard')}>Volver al panel</button>
         </div>
       )}
-      {!loading && !submitted && question && (
+      {!pageLoading && !pageError && !hasCompleted && question && (
         <div onKeyDown={handleQuestionKeyDown} style={{ maxWidth: 700, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
             <div>
