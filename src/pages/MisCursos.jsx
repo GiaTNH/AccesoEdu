@@ -603,7 +603,7 @@ export default function MisCursos() {
                       <div className="student-course-materials-list">
                         {courseMaterials.map(material => {
                           const resourceUrl = getSafeResourceUrl(material.signed_url || material.url);
-                          const subtitlesUrl = getSafeResourceUrl(material.subtitulos_url);
+                          const subtitlesUrl = getSafeResourceUrl(material.subtitulos_signed_url || material.subtitulos_url);
                           const embedUrl = material.tipo === 'youtube' ? youtubeEmbedUrl(material.url) : null;
                           const MaterialIcon = ({
                             texto: FileText,

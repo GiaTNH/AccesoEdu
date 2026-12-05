@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Upload, Image, Video, Headphones, CheckCircle, AlertCircle, X, Send, Eye } from 'lucide-react';
+import { Upload, Image, Video, Headphones, CheckCircle, AlertCircle, X, Send, Eye, Pencil, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useNotif } from '../context/NotifContext';
@@ -10,6 +10,7 @@ import { courseService } from '../features/courses/services/courseService';
 import { contentService } from '../features/contenidos/services/contentService';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
 import { extractYouTubeId, youtubeEmbedUrl } from '../shared/lib/youtube';
+import { updateWebVttTranscript } from '../features/contenidos/services/transcriptionFormat';
 
 const REQ_LABELS = {
   imagen: ['Texto alternativo'],
@@ -19,9 +20,11 @@ const REQ_LABELS = {
 
 function getReqs(tipo) { return REQ_LABELS[tipo] || []; }
 
-function FileCard({ file, onUpdate, onRemove }) {
+function FileCard({ file, subtitleFile, onUpdate, onRemove, onTranscribe, busy, transcribing, transcriptionProgress }) {
   const reqs = getReqs(file.tipo);
-  const done = reqs.filter(r => (file.meta[r] || '').trim().length > 0);
+  const done = reqs.filter(r => r === 'Subtítulos (URL .vtt)'
+    ? Boolean(subtitleFile || (file.meta[r] || '').trim())
+    : (file.meta[r] || '').trim().length > 0);
   const allDone = done.length === reqs.length;
   const ICON = { imagen: Image, video: Video, audio: Headphones }[file.tipo];
   const COLOR = { imagen: 'var(--purple)', video: 'var(--teal)', audio: 'var(--warn)' }[file.tipo];
@@ -40,7 +43,7 @@ function FileCard({ file, onUpdate, onRemove }) {
             <span style={{ fontSize: '0.75rem', color: 'var(--text-sec)' }}>{file.tamano}</span>
           </div>
         </div>
-        <button onClick={() => onRemove(file.id)} className="btn btn-icon" style={{ padding: 6, color: 'var(--error)', borderColor: 'var(--error-bg)', background: 'var(--error-bg)' }} aria-label={`Eliminar ${file.nombre}`}>
+        <button onClick={() => onRemove(file.id)} disabled={busy} className="btn btn-icon" style={{ padding: 6, color: 'var(--error)', borderColor: 'var(--error-bg)', background: 'var(--error-bg)' }} aria-label={`Eliminar ${file.nombre}`}>
           <X size={15} aria-hidden="true" />
         </button>
       </div>
@@ -55,9 +58,21 @@ function FileCard({ file, onUpdate, onRemove }) {
 
       {/* Campos */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {file.tipo === 'video' && (
+          <div className="content-transcription-action">
+            <button type="button" className="btn btn-secondary" disabled={!file.rawFile || busy} onClick={() => onTranscribe(file.id)}>
+              <Sparkles size={16} aria-hidden="true" />
+              {transcribing ? 'Generando transcripción…' : 'Generar transcripción'}
+            </button>
+            <p>La primera vez se descarga el modelo desde Hugging Face. El video se procesa en este dispositivo.</p>
+            {!file.rawFile && <p>Vuelve a seleccionar el video para generar la transcripción.</p>}
+            {transcribing && <p role="status" aria-live="polite">{transcriptionProgress || 'Preparando el procesamiento local…'}</p>}
+          </div>
+        )}
         {reqs.map(req => {
           const val = (file.meta[req] || '').trim();
-          const filled = val.length > 0;
+          const generatedSubtitles = req === 'Subtítulos (URL .vtt)' && Boolean(subtitleFile);
+          const filled = generatedSubtitles || val.length > 0;
           return (
             <div key={req}>
               <label htmlFor={`${file.id}-${req}`} style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: '0.8125rem', marginBottom: 5 }}>
@@ -67,25 +82,31 @@ function FileCard({ file, onUpdate, onRemove }) {
                 }
                 {req} <span style={{ color: 'var(--error)' }} aria-hidden="true">*</span>
               </label>
-              <textarea
-                id={`${file.id}-${req}`}
-                rows={req === 'Transcripción' ? 3 : 2}
-                placeholder={
-                  req === 'Texto alternativo' ? 'Describe la imagen para usuarios con discapacidad visual…'
-                  : req.startsWith('Subtítulos') ? 'URL del archivo de subtítulos (.vtt o .srt)…'
-                  : 'Escribe la transcripción completa del audio/video…'
-                }
-                value={file.meta[req] || ''}
-                onChange={e => onUpdate(file.id, req, e.target.value)}
-                aria-required="true"
-                style={{
-                  width: '100%', padding: '10px 12px',
-                  border: `1.5px solid ${filled ? 'var(--success)' : 'var(--border)'}`,
-                  borderRadius: 10, fontFamily: 'inherit', fontSize: '0.8125rem',
-                  resize: 'vertical', background: 'var(--bg)', color: 'var(--text)',
-                  transition: 'border-color 0.2s',
-                }}
-              />
+              {generatedSubtitles ? (
+                <p className="content-generated-subtitles" role="status">
+                  Subtítulos sincronizados generados. Se guardarán junto al video.
+                </p>
+              ) : (
+                <textarea
+                  id={`${file.id}-${req}`}
+                  rows={req === 'Transcripción' ? 3 : 2}
+                  placeholder={
+                    req === 'Texto alternativo' ? 'Describe la imagen para usuarios con discapacidad visual…'
+                    : req.startsWith('Subtítulos') ? 'URL del archivo de subtítulos (.vtt o .srt)…'
+                    : 'Escribe la transcripción completa del audio/video…'
+                  }
+                  value={file.meta[req] || ''}
+                  onChange={e => onUpdate(file.id, req, e.target.value)}
+                  aria-required="true"
+                  style={{
+                    width: '100%', padding: '10px 12px',
+                    border: `1.5px solid ${filled ? 'var(--success)' : 'var(--border)'}`,
+                    borderRadius: 10, fontFamily: 'inherit', fontSize: '0.8125rem',
+                    resize: 'vertical', background: 'var(--bg)', color: 'var(--text)',
+                    transition: 'border-color 0.2s',
+                  }}
+                />
+              )}
             </div>
           );
         })}
@@ -133,6 +154,11 @@ export default function DocenteContenidos() {
   const [contentBusy, setContentBusy] = useState(false);
   const [contentError, setContentError] = useState('');
   const [contentMessage, setContentMessage] = useState('');
+  const [editingMaterialId, setEditingMaterialId] = useState('');
+  const [editMaterialForm, setEditMaterialForm] = useState(null);
+  const [subtitleFiles, setSubtitleFiles] = useState({});
+  const [transcribingFileId, setTranscribingFileId] = useState('');
+  const [transcriptionProgress, setTranscriptionProgress] = useState('');
   const inputRef = useRef(null);
   const { add: addNotif } = useNotif();
   const {
@@ -150,7 +176,11 @@ export default function DocenteContenidos() {
   );
 
   const totalReqs = files.reduce((a, f) => a + getReqs(f.tipo).length, 0);
-  const doneReqs  = files.reduce((a, f) => a + getReqs(f.tipo).filter(r => (f.meta[r] || '').trim()).length, 0);
+  const doneReqs  = files.reduce((a, f) => a + getReqs(f.tipo).filter(r => (
+    r === 'Subtítulos (URL .vtt)'
+      ? Boolean(subtitleFiles[f.id] || (f.meta[r] || '').trim())
+      : (f.meta[r] || '').trim()
+  )).length, 0);
   const allReady  = totalReqs > 0 && doneReqs === totalReqs;
   const addFiles = useCallback((raw) => {
     const candidates = Array.from(raw);
@@ -175,8 +205,74 @@ export default function DocenteContenidos() {
   }, [setFiles, setPublished]);
 
   const handleDrop = (e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); };
-  const handleUpdate = (id, field, val) => setFiles(p => p.map(f => f.id === id ? { ...f, meta: { ...f.meta, [field]: val } } : f));
-  const handleRemove = (id) => { setFiles(p => p.filter(f => f.id !== id)); announce('Archivo eliminado'); };
+  const handleUpdate = (id, field, val) => {
+    setFiles(previous => previous.map(file => file.id === id
+      ? { ...file, meta: { ...file.meta, [field]: val } }
+      : file));
+    if (field !== 'Transcripción' || !subtitleFiles[id]) return;
+    if (!val.trim()) {
+      setSubtitleFiles(previous => {
+        const next = { ...previous };
+        delete next[id];
+        return next;
+      });
+      return;
+    }
+    const generated = subtitleFiles[id];
+    const updatedVtt = updateWebVttTranscript(generated.chunks, val, generated.duration);
+    setSubtitleFiles(previous => ({
+      ...previous,
+      [id]: {
+        ...generated,
+        file: new File([updatedVtt], generated.file.name, { type: 'text/vtt' }),
+        transcript: val,
+      },
+    }));
+  };
+  const handleRemove = id => {
+    setFiles(previous => previous.filter(file => file.id !== id));
+    setSubtitleFiles(previous => {
+      const next = { ...previous };
+      delete next[id];
+      return next;
+    });
+    announce('Archivo eliminado');
+  };
+
+  const handleTranscribe = async id => {
+    const file = files.find(item => item.id === id);
+    if (!file?.rawFile) {
+      setContentError('Vuelve a seleccionar el video para generar la transcripción.');
+      return;
+    }
+
+    setContentError('');
+    setContentMessage('');
+    setTranscribingFileId(id);
+    setTranscriptionProgress('Preparando el procesamiento local…');
+    try {
+      const { transcribeVideoFile } = await import('../features/contenidos/services/transcriptionService');
+      const result = await transcribeVideoFile(file.rawFile, setTranscriptionProgress);
+      setFiles(previous => previous.map(item => item.id === id
+        ? { ...item, meta: { ...item.meta, Transcripción: result.transcript } }
+        : item));
+      setSubtitleFiles(previous => ({
+        ...previous,
+        [id]: {
+          file: result.subtitleFile,
+          chunks: result.subtitleChunks,
+          duration: result.duration,
+          transcript: result.transcript,
+        },
+      }));
+      setContentMessage('Transcripción y subtítulos generados. Revísalos antes de publicar.');
+    } catch (error) {
+      setContentError(error instanceof Error ? error.message : 'No se pudo generar la transcripción en este dispositivo.');
+    } finally {
+      setTranscribingFileId('');
+      setTranscriptionProgress('');
+    }
+  };
 
   const handlePublish = async () => {
     setContentError('');
@@ -211,11 +307,17 @@ export default function DocenteContenidos() {
           type: file.tipo,
           alternativeText: file.meta['Texto alternativo'],
           subtitles: file.meta['Subtítulos (URL .vtt)'],
+          subtitleFile: subtitleFiles[file.id]?.file,
           transcript: file.meta.Transcripción,
         },
       );
       if (!result.ok) {
         setFiles(current => current.filter(item => !uploadedFileIds.includes(item.id)));
+        setSubtitleFiles(current => {
+          const remaining = { ...current };
+          uploadedFileIds.forEach(id => { delete remaining[id]; });
+          return remaining;
+        });
         setContentError(result.error);
         setContentBusy(false);
         return;
@@ -223,6 +325,7 @@ export default function DocenteContenidos() {
       uploadedFileIds.push(file.id);
     }
     setFiles([]);
+    setSubtitleFiles({});
     setPublished(true);
     setContentMessage('Archivos publicados en el curso.');
     addNotif('Contenido publicado exitosamente. Los estudiantes ya pueden acceder.');
@@ -322,12 +425,83 @@ export default function DocenteContenidos() {
   const handleRemoveMaterial = async material => {
     setContentError('');
     setContentMessage('');
-    const result = await contentService.remove(material.id, material.ruta_storage);
+    const result = await contentService.remove(material.id, material.ruta_storage, material.subtitulos_url);
     if (!result.ok) {
       setContentError(result.error);
       return;
     }
     setContentMessage('Material eliminado del curso.');
+    await reloadMaterials();
+  };
+
+  const startEditingMaterial = material => {
+    setContentError('');
+    setContentMessage('');
+    setEditingMaterialId(material.id);
+    setEditMaterialForm({
+      title: material.titulo || '',
+      url: material.url || '',
+      description: material.descripcion || '',
+      alternativeText: material.texto_alternativo || '',
+      subtitles: material.subtitulos_url || '',
+      transcript: material.transcripcion || '',
+    });
+  };
+
+  const handleSaveMaterial = async (event, material) => {
+    event.preventDefault();
+    if (!editMaterialForm) return;
+    setContentError('');
+    setContentMessage('');
+
+    if (!editMaterialForm.title.trim()) {
+      setContentError('Escribe un título para el material.');
+      return;
+    }
+    if (['texto', 'enlace'].includes(material.tipo) && !editMaterialForm.description.trim()) {
+      setContentError('Escribe una descripción o contenido para el material.');
+      return;
+    }
+    if (material.tipo === 'imagen' && !editMaterialForm.alternativeText.trim()) {
+      setContentError('La imagen necesita un texto alternativo.');
+      return;
+    }
+    if (['audio', 'video', 'youtube'].includes(material.tipo) && !editMaterialForm.transcript.trim()) {
+      setContentError('Agrega la transcripción del audio o video.');
+      return;
+    }
+    if (material.tipo === 'video' && !editMaterialForm.subtitles.trim()) {
+      setContentError('Agrega la URL de los subtítulos del video.');
+      return;
+    }
+    if (material.tipo === 'youtube' && !extractYouTubeId(editMaterialForm.url)) {
+      setContentError('Escribe un enlace válido de YouTube.');
+      return;
+    }
+    if (['enlace', 'youtube'].includes(material.tipo)) {
+      try {
+        const parsedUrl = new URL(editMaterialForm.url);
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('invalid protocol');
+      } catch {
+        setContentError('Escribe un enlace válido que comience con https://.');
+        return;
+      }
+    }
+
+    setContentBusy(true);
+    const updatePayload = { ...editMaterialForm };
+    if (!['enlace', 'youtube'].includes(material.tipo)) delete updatePayload.url;
+    if (material.tipo === 'enlace') updatePayload.alternativeText = editMaterialForm.description;
+    if (material.tipo === 'youtube') updatePayload.description = editMaterialForm.transcript;
+    const result = await contentService.update(material.id, updatePayload);
+    setContentBusy(false);
+    if (!result.ok) {
+      setContentError(result.error);
+      return;
+    }
+    setEditingMaterialId('');
+    setEditMaterialForm(null);
+    setContentMessage(`Se actualizó “${editMaterialForm.title.trim()}”.`);
     await reloadMaterials();
   };
 
@@ -444,8 +618,9 @@ export default function DocenteContenidos() {
                 <input id="youtube-title-value" className="form-input" value={youtubeTitle} onChange={event => setYoutubeTitle(event.target.value)} />
               </div>
               <div className="form-group">
-                <label className="form-label" htmlFor="youtube-transcript">Transcripción o resumen textual obligatorio</label>
+                <label className="form-label" htmlFor="youtube-transcript">Transcripción obligatoria</label>
                 <textarea id="youtube-transcript" className="form-input" rows={4} value={youtubeTranscript} onChange={event => setYoutubeTranscript(event.target.value)} />
+                <p className="toggle-desc">La app no puede transcribir automáticamente cualquier enlace. Si YouTube ofrece “Mostrar transcripción”, puedes copiarla aquí.</p>
               </div>
               {youtubeId && youtubeTitle.trim() && (
                 <div>
@@ -479,18 +654,82 @@ export default function DocenteContenidos() {
                     <article key={material.id} className="content-material-card">
                       <div>
                         <span className="chip chip-purple">{material.tipo}</span>
-                        <h3 style={{ fontWeight: 800, marginTop: 8 }}>{material.titulo}</h3>
-                        {material.descripcion && <p style={{ color: 'var(--text-sec)', marginTop: 5, whiteSpace: 'pre-wrap' }}>{material.descripcion}</p>}
-                        {(material.url || material.signed_url) && (
-                          <a className="btn btn-secondary" href={material.url || material.signed_url} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
-                            Abrir recurso
-                          </a>
+                        {editingMaterialId === material.id && editMaterialForm ? (
+                          <form
+                            className="content-material-edit-form"
+                            aria-label={`Editar material ${material.titulo}`}
+                            onSubmit={event => { void handleSaveMaterial(event, material); }}
+                          >
+                            <label className="form-group">
+                              <span className="form-label">Título</span>
+                              <input className="form-input" maxLength={200} required value={editMaterialForm.title} onChange={event => setEditMaterialForm(current => ({ ...current, title: event.target.value }))} />
+                            </label>
+                            {['enlace', 'youtube'].includes(material.tipo) && (
+                              <label className="form-group">
+                                <span className="form-label">{material.tipo === 'youtube' ? 'Enlace de YouTube' : 'URL del recurso'}</span>
+                                <input className="form-input" type="url" required value={editMaterialForm.url} onChange={event => setEditMaterialForm(current => ({ ...current, url: event.target.value }))} />
+                              </label>
+                            )}
+                            {['texto', 'enlace'].includes(material.tipo) && (
+                              <label className="form-group">
+                                <span className="form-label">{material.tipo === 'texto' ? 'Contenido' : 'Descripción accesible'}</span>
+                                <textarea className="form-input" rows={4} required value={editMaterialForm.description} onChange={event => setEditMaterialForm(current => ({ ...current, description: event.target.value }))} />
+                              </label>
+                            )}
+                            {material.tipo === 'imagen' && (
+                              <label className="form-group">
+                                <span className="form-label">Texto alternativo</span>
+                                <textarea className="form-input" rows={3} required value={editMaterialForm.alternativeText} onChange={event => setEditMaterialForm(current => ({ ...current, alternativeText: event.target.value }))} />
+                              </label>
+                            )}
+                            {['audio', 'video', 'youtube'].includes(material.tipo) && (
+                              <label className="form-group">
+                                <span className="form-label">Transcripción</span>
+                                <textarea className="form-input" rows={5} required value={editMaterialForm.transcript} onChange={event => setEditMaterialForm(current => ({ ...current, transcript: event.target.value }))} />
+                              </label>
+                            )}
+                            {material.tipo === 'video' && (
+                              editMaterialForm.subtitles.startsWith('storage://contenidos/')
+                                ? <p className="content-generated-subtitles" role="status">Los subtítulos sincronizados están guardados con este video.</p>
+                                : (
+                                  <label className="form-group">
+                                    <span className="form-label">URL de subtítulos (.vtt)</span>
+                                    <input className="form-input" type="url" required value={editMaterialForm.subtitles} onChange={event => setEditMaterialForm(current => ({ ...current, subtitles: event.target.value }))} />
+                                  </label>
+                                )
+                            )}
+                            <div className="content-material-edit-actions">
+                              <button type="button" className="btn btn-secondary" disabled={contentBusy} onClick={() => { setEditingMaterialId(''); setEditMaterialForm(null); }}>
+                                <X size={15} aria-hidden="true" /> Cancelar
+                              </button>
+                              <button type="submit" className="btn btn-primary" disabled={contentBusy}>
+                                <CheckCircle size={15} aria-hidden="true" /> {contentBusy ? 'Guardando…' : 'Guardar cambios'}
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <h3 style={{ fontWeight: 800, marginTop: 8 }}>{material.titulo}</h3>
+                            {material.descripcion && <p style={{ color: 'var(--text-sec)', marginTop: 5, whiteSpace: 'pre-wrap' }}>{material.descripcion}</p>}
+                            {(material.url || material.signed_url) && (
+                              <a className="btn btn-secondary" href={material.url || material.signed_url} target="_blank" rel="noreferrer" style={{ marginTop: 10 }}>
+                                Abrir recurso
+                              </a>
+                            )}
+                            {material.publicado === false && <span className="chip chip-warn" style={{ marginTop: 8 }}>Borrador</span>}
+                          </>
                         )}
-                        {material.publicado === false && <span className="chip chip-warn" style={{ marginTop: 8 }}>Borrador</span>}
                       </div>
-                      <button type="button" className="btn btn-ghost" disabled={contentBusy} onClick={() => handleRemoveMaterial(material)} aria-label={`Eliminar ${material.titulo}`} style={{ color: 'var(--error)' }}>
-                        Eliminar
-                      </button>
+                      {editingMaterialId !== material.id && (
+                        <div className="content-material-actions">
+                          <button type="button" className="btn btn-secondary" disabled={contentBusy} onClick={() => startEditingMaterial(material)} aria-label={`Editar material ${material.titulo}`}>
+                            <Pencil size={15} aria-hidden="true" /> Editar
+                          </button>
+                          <button type="button" className="btn btn-ghost" disabled={contentBusy} onClick={() => handleRemoveMaterial(material)} aria-label={`Eliminar ${material.titulo}`} style={{ color: 'var(--error)' }}>
+                            Eliminar
+                          </button>
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
@@ -565,7 +804,19 @@ export default function DocenteContenidos() {
         {files.length > 0 ? (
           <AnimatePresence>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {files.map(f => <FileCard key={f.id} file={f} onUpdate={handleUpdate} onRemove={handleRemove} />)}
+            {files.map(file => (
+              <FileCard
+                key={file.id}
+                file={file}
+                subtitleFile={subtitleFiles[file.id]}
+                onUpdate={handleUpdate}
+                onRemove={handleRemove}
+                onTranscribe={handleTranscribe}
+                busy={Boolean(transcribingFileId) || contentBusy}
+                transcribing={transcribingFileId === file.id}
+                transcriptionProgress={transcriptionProgress}
+              />
+            ))}
           </div>
           </AnimatePresence>
         ) : (

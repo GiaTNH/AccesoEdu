@@ -22,6 +22,10 @@ npx playwright install
 npm run test:e2e
 ```
 
+## Transcripción de videos
+
+Los videos subidos pueden transcribirse desde el navegador del docente. La primera vez se descarga el modelo Whisper Tiny desde Hugging Face; el audio se procesa localmente y no se envía a ese servicio. El navegador necesita conexión para descargar el modelo y los archivos WebAssembly. El docente puede corregir el texto y los subtítulos antes de publicar; ambos se guardan en el almacenamiento privado de Supabase. Para YouTube, la transcripción se pega manualmente si el video ofrece “Mostrar transcripción”.
+
 ## Base de datos
 
 Ejecuta las migraciones en el SQL Editor de Supabase en orden:
