@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   listDeliveries: vi.fn(),
   submit: vi.fn(),
   updateActivity: vi.fn(),
+  createQuiz: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }));
@@ -24,6 +25,7 @@ vi.mock('../features/actividades/services/activityService', () => ({
     listByCourses: mocks.listActivities,
     submit: mocks.submit,
     update: mocks.updateActivity,
+    createQuiz: mocks.createQuiz,
   },
 }));
 vi.mock('../features/calificaciones/services/gradeService', () => ({
@@ -69,6 +71,7 @@ describe('student task submissions', () => {
     });
     mocks.submit.mockResolvedValue({ ok: true, data: 'delivery-task-2' });
     mocks.updateActivity.mockResolvedValue({ ok: true });
+    mocks.createQuiz.mockResolvedValue({ ok: true, data: 'quiz-1' });
   });
 
   afterEach(() => cleanup());
@@ -178,5 +181,42 @@ describe('student task submissions', () => {
     expect(within(dialog).getByText('1 de 1 entregas calificadas')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar actividades revisadas' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('lets a teacher add alternatives to a multiple-selection question', async () => {
+    mocks.user = { id: 'teacher-tasks-1', rol: 'docente', institucion_id: 'institution-1' };
+    mocks.listCourses.mockResolvedValue({
+      ok: true,
+      data: [{ id: 'course-task-1', titulo: 'Matemática', docente_id: mocks.user.id }],
+    });
+    mocks.listActivities.mockResolvedValue({ ok: true, data: [] });
+
+    render(
+      <MemoryRouter>
+        <PageDraftProvider>
+          <Tareas />
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Cuestionario' })).toBeInTheDocument();
+    fireEvent.change(screen.getAllByRole('combobox', { name: 'Tipo' })[1], { target: { value: 'multiple' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar alternativa a la pregunta 1' }));
+    fireEvent.change(screen.getByLabelText('Título del cuestionario'), { target: { value: 'Álgebra' } });
+    fireEvent.change(screen.getByLabelText('Enunciado'), { target: { value: '¿Cuáles son números pares?' } });
+    fireEvent.change(screen.getByLabelText('Opción A'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Opción B'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Opción C'), { target: { value: '4' } });
+    fireEvent.click(screen.getAllByLabelText('Respuesta correcta')[2]);
+    fireEvent.click(screen.getByRole('button', { name: 'Crear cuestionario' }));
+
+    expect(await screen.findByText('Cuestionario creado correctamente.')).toBeInTheDocument();
+    expect(mocks.createQuiz).toHaveBeenCalledWith(expect.objectContaining({
+      questions: [expect.objectContaining({
+        type: 'multiple',
+        options: ['2', '3', '4'],
+        correctLetters: ['C'],
+      })],
+    }));
   });
 });
