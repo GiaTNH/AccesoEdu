@@ -183,7 +183,7 @@ Deno.serve(async (request) => {
       });
     }
 
-    if (body.action === 'resend-invitation') {
+    if (body.action === 'resend-access-email') {
       const userId = typeof body.userId === 'string' ? body.userId : '';
       const { data: target, error: targetError } = await admin.from('usuarios')
         .select('id')
@@ -197,14 +197,25 @@ Deno.serve(async (request) => {
       if (authAccountError || !authAccount.user?.email) {
         return jsonResponse({ error: 'No se pudo obtener el correo de este usuario.' }, 404);
       }
-      if (authAccount.user.email_confirmed_at) {
-        return jsonResponse({ error: 'Este usuario ya confirmó su correo. Debe usar la opción para restablecer su contraseña.' }, 409);
-      }
-
       const redirectTo = getAppRedirectUrl('/establecer-contrasena');
       if (!redirectTo) {
-        return jsonResponse({ error: 'Falta configurar APP_URL para las invitaciones.' }, 500);
+        return jsonResponse({ error: 'Falta configurar APP_URL para los correos de acceso.' }, 500);
       }
+      if (authAccount.user.email_confirmed_at) {
+        const { error: recoveryError } = await admin.auth.resetPasswordForEmail(
+          authAccount.user.email,
+          { redirectTo },
+        );
+        if (recoveryError) {
+          console.error('User password recovery email resend failed', {
+            code: recoveryError.code,
+            status: recoveryError.status,
+          });
+          return jsonResponse({ error: 'No se pudo enviar el enlace para restablecer la contraseña.' }, 409);
+        }
+        return jsonResponse({ ok: true, emailType: 'recovery' });
+      }
+
       const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(
         authAccount.user.email,
         { redirectTo },
@@ -216,7 +227,7 @@ Deno.serve(async (request) => {
         });
         return jsonResponse({ error: 'No se pudo reenviar la invitación. Verifica la configuración de correo.' }, 409);
       }
-      return jsonResponse({ ok: true });
+      return jsonResponse({ ok: true, emailType: 'invitation' });
     }
 
     if (body.action === 'get-accessibility-preferences'
