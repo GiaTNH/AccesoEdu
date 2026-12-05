@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarClock, CheckCircle, ClipboardCheck, Download, Paperclip, Pencil, Plus, Send, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
 import { activityService } from '../features/actividades/services/activityService';
@@ -83,6 +83,16 @@ export default function Tareas() {
     'activities:list',
   );
   const {
+    data: quizzes,
+    loading: quizzesLoading,
+    error: quizzesError,
+    warning: quizzesWarning,
+  } = useFeatureData(
+    () => isTeacher ? Promise.resolve({ ok: true, data: [] }) : activityService.listQuizzesByCourses(courseIds),
+    [user?.id, isTeacher, courseIds],
+    'quizzes:list',
+  );
+  const {
     data: deliveries,
     loading: deliveriesLoading,
     error: deliveriesError,
@@ -94,9 +104,9 @@ export default function Tareas() {
     'activities:deliveries',
   );
 
-  const loading = coursesLoading || activitiesLoading || deliveriesLoading;
-  const pageError = coursesError || activitiesError || deliveriesError;
-  const pageWarning = [coursesWarning, activitiesWarning, deliveriesWarning].filter(Boolean).join(' ');
+  const loading = coursesLoading || activitiesLoading || quizzesLoading || deliveriesLoading;
+  const pageError = coursesError || activitiesError || quizzesError || deliveriesError;
+  const pageWarning = [coursesWarning, activitiesWarning, quizzesWarning, deliveriesWarning].filter(Boolean).join(' ');
   const deliveryByActivity = new Map(deliveries.map(delivery => [delivery.actividad_id, delivery]));
   const reviewedByCourse = visibleCourses.map(course => ({
     course,
@@ -586,13 +596,45 @@ export default function Tareas() {
         </div>
       )}
 
+      {!loading && !pageError && !isTeacher && quizzes.length > 0 && (
+        <section className="student-quiz-section" aria-labelledby="student-quiz-heading">
+          <header className="student-quiz-heading">
+            <div>
+              <span className="chip chip-teal"><ClipboardCheck size={14} aria-hidden="true" /> Evaluaciones</span>
+              <h2 id="student-quiz-heading">Cuestionarios disponibles</h2>
+              <p>Resuelve los cuestionarios publicados para tus cursos.</p>
+            </div>
+          </header>
+          <div className="student-quiz-grid">
+            {quizzes.map(quiz => {
+              const course = visibleCourses.find(item => item.id === quiz.curso_id);
+              return (
+                <article className="student-quiz-card" key={quiz.id}>
+                  <div className="student-quiz-card-icon"><ClipboardCheck size={21} aria-hidden="true" /></div>
+                  <div className="student-quiz-card-content">
+                    <h3>{quiz.titulo}</h3>
+                    <p>{course?.titulo || 'Curso'}</p>
+                    {quiz.tiempo_limite_minutos && <span>{quiz.tiempo_limite_minutos} minutos</span>}
+                  </div>
+                  <Link className="btn btn-primary" to={`/cuestionario/${quiz.curso_id}/${quiz.id}`}>
+                    Resolver cuestionario
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {!loading && !pageError && visibleCourses.length > 0 && (
         activities.length === 0 ? (
-          <div className="empty-state" style={{ marginTop: 24 }}>
-            <CalendarClock size={32} aria-hidden="true" />
-            <p style={{ fontWeight: 700 }}>No hay actividades publicadas</p>
-            <p style={{ color: 'var(--text-sec)' }}>{isTeacher ? 'Publica una tarea o evaluación para que aparezca aquí.' : 'El docente todavía no ha publicado tareas o evaluaciones.'}</p>
-          </div>
+          isTeacher || quizzes.length === 0 ? (
+            <div className="empty-state" style={{ marginTop: 24 }}>
+              <CalendarClock size={32} aria-hidden="true" />
+              <p style={{ fontWeight: 700 }}>No hay actividades publicadas</p>
+              <p style={{ color: 'var(--text-sec)' }}>{isTeacher ? 'Publica una tarea o evaluación para que aparezca aquí.' : 'El docente todavía no ha publicado tareas o evaluaciones.'}</p>
+            </div>
+          ) : null
         ) : (
           <section aria-label="Actividades de mis cursos" style={{ display: 'grid', gap: 14, marginTop: 24 }}>
             {activities.map(activity => {

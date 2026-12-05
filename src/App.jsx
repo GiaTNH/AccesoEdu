@@ -96,6 +96,7 @@ function AppRoutes() {
               <Route path="/notificaciones" element={<Suspense fallback={<RouteFallback />}><Notificaciones /></Suspense>} />
               <Route path="/ayuda" element={<Suspense fallback={<RouteFallback />}><Ayuda /></Suspense>} />
               <Route path="/cuestionario/:cursoId" element={<ProtectedRoute roles={['estudiante']}><Suspense fallback={<RouteFallback />}><Cuestionario /></Suspense></ProtectedRoute>} />
+              <Route path="/cuestionario/:cursoId/:quizId" element={<ProtectedRoute roles={['estudiante']}><Suspense fallback={<RouteFallback />}><Cuestionario /></Suspense></ProtectedRoute>} />
               <Route path="/docente/contenidos" element={<ProtectedRoute roles={['docente']}><Suspense fallback={<RouteFallback />}><DocenteContenidos /></Suspense></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute roles={['admin']}><Suspense fallback={<RouteFallback />}><Admin /></Suspense></ProtectedRoute>} />
               <Route path="/reportes" element={<ProtectedRoute roles={['admin']}><Suspense fallback={<RouteFallback />}><Reportes /></Suspense></ProtectedRoute>} />

@@ -763,6 +763,43 @@
 }
 .activity-submission-form { display: grid; gap: 4px; margin-top: 14px; }
 .activity-submission-form .form-group { margin-bottom: 10px; }
+.student-quiz-section {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--border));
+  border-radius: 20px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--teal-bg) 46%, var(--surface)), var(--surface));
+}
+.student-quiz-heading h2 { margin: 10px 0 4px; font-size: 1.15rem; font-weight: 800; }
+.student-quiz-heading p { margin: 0; color: var(--text-sec); }
+.student-quiz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.student-quiz-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid color-mix(in srgb, var(--purple) 18%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--lilac) 58%, var(--surface)));
+  box-shadow: 0 7px 18px rgba(39, 32, 70, .06);
+}
+.student-quiz-card-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 14%, var(--surface));
+}
+.student-quiz-card-content { min-width: 0; }
+.student-quiz-card-content h3 { margin: 1px 0 5px; font-size: .98rem; font-weight: 800; overflow-wrap: anywhere; }
+.student-quiz-card-content p { margin: 0 0 4px; color: var(--text-sec); font-size: .83rem; }
+.student-quiz-card-content > span { color: var(--purple); font-size: .78rem; font-weight: 700; }
+.student-quiz-card .btn { grid-column: 2; justify-self: start; }
 .activity-submission-status {
   display: flex;
   align-items: flex-start;

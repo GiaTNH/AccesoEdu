@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   user: { id: 'student-tasks-1', rol: 'estudiante' },
   listCourses: vi.fn(),
   listActivities: vi.fn(),
+  listQuizzesByCourses: vi.fn(),
   listDeliveries: vi.fn(),
   submit: vi.fn(),
   updateActivity: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../features/courses/services/courseService', () => ({
 vi.mock('../features/actividades/services/activityService', () => ({
   activityService: {
     listByCourses: mocks.listActivities,
+    listQuizzesByCourses: mocks.listQuizzesByCourses,
     submit: mocks.submit,
     update: mocks.updateActivity,
     createQuiz: mocks.createQuiz,
@@ -60,6 +62,7 @@ describe('student task submissions', () => {
         cursos: { titulo: 'Matemática' },
       }],
     });
+    mocks.listQuizzesByCourses.mockResolvedValue({ ok: true, data: [] });
     mocks.listDeliveries.mockResolvedValue({
       ok: true,
       data: [{
@@ -218,5 +221,46 @@ describe('student task submissions', () => {
         correctLetters: ['C'],
       })],
     }));
+  });
+
+  it('shows a published quiz to the enrolled student even when there are no activities', async () => {
+    mocks.user = { id: 'student-quiz-view-1', rol: 'estudiante' };
+    mocks.listCourses.mockResolvedValue({
+      ok: true,
+      data: [{
+        id: 'course-quiz-view-1',
+        titulo: 'Ciencias',
+        estado: 'publicado',
+        inscripciones: [{ estudiante_id: mocks.user.id, estado: 'activa' }],
+      }],
+    });
+    mocks.listActivities.mockResolvedValue({ ok: true, data: [] });
+    mocks.listQuizzesByCourses.mockResolvedValue({
+      ok: true,
+      data: [{
+        id: 'quiz-view-1',
+        curso_id: 'course-quiz-view-1',
+        titulo: 'Evaluación de ciencias',
+        tiempo_limite_minutos: 20,
+      }],
+    });
+
+    render(
+      <MemoryRouter>
+        <PageDraftProvider>
+          <Tareas />
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Evaluación de ciencias' })).toBeInTheDocument();
+    expect(screen.getByText('Ciencias')).toBeInTheDocument();
+    expect(screen.getByText('20 minutos')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Resolver cuestionario' })).toHaveAttribute(
+      'href',
+      '/cuestionario/course-quiz-view-1/quiz-view-1',
+    );
+    expect(screen.queryByText('No hay actividades publicadas')).not.toBeInTheDocument();
+    expect(mocks.listQuizzesByCourses).toHaveBeenCalledWith(['course-quiz-view-1']);
   });
 });
