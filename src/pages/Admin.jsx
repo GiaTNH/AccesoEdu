@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Users, UserPlus, Edit2, UserX, CheckCircle, XCircle, GraduationCap, Accessibility,
-  BookOpen, TrendingUp, Shield, X, Save,
+  BookOpen, TrendingUp, Shield, X, Save, Mail,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AppLayout, announce } from '../components/AppLayout';
@@ -289,6 +289,28 @@ export default function Admin() {
     return true;
   };
 
+  const handleResendInvitation = async target => {
+    setBusy(true);
+    setActionError('');
+    setStatusMessage('');
+    const { data, error } = await supabase.functions.invoke('crear-usuario', {
+      body: { action: 'resend-invitation', userId: target.id },
+    });
+    setBusy(false);
+    if (error || !data?.ok) {
+      setActionError(data?.error || (error
+        ? await getFunctionErrorMessage(error, 'No se pudo reenviar la invitación.')
+        : 'No se pudo reenviar la invitación.'));
+      return;
+    }
+
+    const message = `Se reenvió la invitación a ${target.email}.`;
+    setStatusMessage(message);
+    announce(message);
+    addNotif(message);
+    setEditingUser(null);
+  };
+
   const saveRole = async event => {
     event.preventDefault();
     if (editingUser && form.rol !== editingUser.rol) {
@@ -501,6 +523,9 @@ export default function Admin() {
                         <span className={`chip ${account.activo ? 'chip-success' : 'chip-error'}`}>
                           {account.activo ? <><CheckCircle size={11} aria-hidden="true" /> Activo</> : <><XCircle size={11} aria-hidden="true" /> Inactivo</>}
                         </span>
+                        {account.email && !account.email_confirmed_at && (
+                          <small style={{ display: 'block', marginTop: 4 }}>Invitación pendiente</small>
+                        )}
                         {account.debe_cambiar_contrasena && <small style={{ display: 'block', marginTop: 4 }}>Debe cambiar contraseña</small>}
                       </td>
                       <td style={{ padding: '13px 20px', fontSize: '0.8rem', color: 'var(--text-sec)' }}>{formatDate(account.creado_en)}</td>
@@ -515,9 +540,9 @@ export default function Admin() {
                               setForm(current => ({ ...current, rol: account.rol }));
                               setEditingUser(account);
                             }}
-                            aria-label={`Cambiar rol de ${account.nombre}`}
+                            aria-label={`Editar usuario ${account.nombre}`}
                           >
-                            <Edit2 size={13} aria-hidden="true" /> Rol
+                            <Edit2 size={13} aria-hidden="true" /> Editar
                           </button>
                           {account.rol === 'estudiante' && (
                             <button
@@ -733,7 +758,7 @@ export default function Admin() {
 
       <AnimatePresence>
         {editingUser && (
-          <Modal title={`Cambiar rol: ${editingUser.nombre}`} onClose={() => setEditingUser(null)}>
+          <Modal title={`Editar usuario: ${editingUser.nombre}`} onClose={() => setEditingUser(null)}>
             <form onSubmit={saveRole}>
               <div className="form-group">
                 <label htmlFor="edit-role" className="form-label">Rol nuevo</label>
@@ -742,6 +767,17 @@ export default function Admin() {
                 </select>
               </div>
               {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
+              {editingUser.email && !editingUser.email_confirmed_at && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ width: '100%', marginBottom: 12 }}
+                  disabled={busy}
+                  onClick={() => handleResendInvitation(editingUser)}
+                >
+                  <Mail size={15} aria-hidden="true" /> {busy ? 'Enviando…' : 'Reenviar invitación'}
+                </button>
+              )}
               <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setEditingUser(null)}>Cancelar</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy || form.rol === editingUser.rol}>
