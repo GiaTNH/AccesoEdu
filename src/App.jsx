@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -7,6 +7,7 @@ import { NotifProvider } from './context/NotifContext';
 import { SpeechNavProvider } from './context/SpeechNavContext';
 import { PageDraftProvider } from './context/PageDraftContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { supabase } from './lib/supabase';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
 import EstablecerContrasena from './pages/EstablecerContrasena';
@@ -47,6 +48,19 @@ function AppRoutes() {
   const { prefs, loading: accessibilityLoading, loadError: accessibilityLoadError, retryLoad } = useAccessibility();
   const { user, loading } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!supabase) return undefined;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        navigate('/establecer-contrasena', { replace: true });
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
 
   if (!loading && user && accessibilityLoadError) {
     return (
