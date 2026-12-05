@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+/* oxlint-disable react/set-state-in-effect */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Clock, Pause, Play, Send } from 'lucide-react';
+import { ChevronRight, Clock, Send } from 'lucide-react';
 import { AppLayout, announce } from '../components/AppLayout';
 import { ProgressRing } from '../components/ProgressRing';
 import { useRetainedState } from '../context/PageDraftContext';
 import { useAuth } from '../context/AuthContext';
 import { activityService } from '../features/actividades/services/activityService';
 import { useFeatureData } from '../shared/hooks/useFeatureData';
+
+function formatRemainingTime(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+}
 
 export default function Cuestionario() {
   const { cursoId, quizId } = useParams();
@@ -22,45 +29,85 @@ export default function Cuestionario() {
     () => [...(quiz?.preguntas || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0)),
     [quiz],
   );
-  const draftKey = `cuestionario:${user?.id}:${cursoId}`;
+  const draftKey = `cuestionario:${user?.id}:${cursoId}:${quizId || 'first'}`;
   const [step, setStep] = useRetainedState(`${draftKey}:step`, 0);
   const [answers, setAnswers] = useRetainedState(`${draftKey}:answers`, {});
-  const [paused, setPaused] = useRetainedState(`${draftKey}:paused`, false);
   const [submitted, setSubmitted] = useRetainedState(`${draftKey}:submitted`, false);
   const [result, setResult] = useRetainedState(`${draftKey}:result`, null);
+  const [deadline, setDeadline] = useRetainedState(`${draftKey}:deadline`, null);
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
+  const submitLockRef = useRef(false);
 
   const question = questions[step];
   const percentage = result?.puntaje_pct ?? 0;
+  const timeLimitSeconds = Number(quiz?.tiempo_limite_minutos) * 60;
+  const hasTimeLimit = Number.isFinite(timeLimitSeconds) && timeLimitSeconds > 0;
+  const timeExpired = remainingSeconds === 0;
 
   useEffect(() => {
     if (step >= questions.length && questions.length) setStep(questions.length - 1);
   }, [questions.length, step, setStep]);
 
+  useEffect(() => {
+    if (!quiz || submitted || !hasTimeLimit || deadline) return;
+    setDeadline(Date.now() + timeLimitSeconds * 1000);
+  }, [deadline, hasTimeLimit, quiz, setDeadline, submitted, timeLimitSeconds]);
+
+  useEffect(() => {
+    if (!quiz || submitted || !hasTimeLimit || !deadline) {
+      setRemainingSeconds(null);
+      return undefined;
+    }
+
+    const updateRemainingTime = () => {
+      setRemainingSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    };
+    updateRemainingTime();
+    const intervalId = window.setInterval(updateRemainingTime, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [deadline, hasTimeLimit, quiz, submitted]);
+
   const selectAnswer = (option) => {
-    if (!question) return;
+    if (!question || timeExpired || submitting) return;
     setAnswers(current => ({ ...current, [question.id]: option.letra }));
     announce(`Opción ${option.letra} seleccionada`);
   };
 
-  const handleNext = async () => {
-    if (!question || !answers[question.id] || submitting) return;
+  const submitAttempt = useCallback(async () => {
+    if (!quiz || submitted || submitLockRef.current) return;
+    submitLockRef.current = true;
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      const submission = await activityService.submitQuiz(quiz.id, answers);
+      if (!submission.ok) {
+        setSubmitError(submission.error);
+        return;
+      }
+      setResult(submission.data);
+      setSubmitted(true);
+      announce('Cuestionario enviado');
+    } catch (submissionError) {
+      setSubmitError(submissionError instanceof Error ? submissionError.message : 'No se pudo enviar el cuestionario.');
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
+  }, [answers, quiz, setResult, setSubmitted, submitted]);
+
+  useEffect(() => {
+    if (timeExpired && !submitted) void submitAttempt();
+  }, [submitAttempt, submitted, timeExpired]);
+
+  const handleNext = () => {
+    if (!question || !answers[question.id] || submitting || timeExpired) return;
     if (step < questions.length - 1) {
       setStep(step + 1);
       return;
     }
-    setSubmitError('');
-    setSubmitting(true);
-    const submission = await activityService.submitQuiz(quiz.id, answers);
-    setSubmitting(false);
-    if (!submission.ok) {
-      setSubmitError(submission.error);
-      return;
-    }
-    setResult(submission.data);
-    setSubmitted(true);
-    announce('Cuestionario enviado');
+    void submitAttempt();
   };
 
   return (
@@ -93,54 +140,54 @@ export default function Cuestionario() {
               <h1 id="page-heading" tabIndex={-1} style={{ fontSize: '1.25rem', fontWeight: 800 }}>{quiz.titulo}</h1>
               <p style={{ color: 'var(--text-sec)', fontSize: '0.8rem' }}>Pregunta {step + 1} de {questions.length}</p>
             </div>
-            {quiz.tiempo_limite_minutos && (
-              <span className="chip chip-neutral"><Clock size={14} aria-hidden="true" /> {quiz.tiempo_limite_minutos} minutos</span>
+            {hasTimeLimit && (
+              <span
+                className={`chip ${timeExpired || (remainingSeconds ?? timeLimitSeconds) <= 60 ? 'chip-warn' : 'chip-neutral'}`}
+                role="timer"
+                aria-label={`Tiempo restante: ${formatRemainingTime(remainingSeconds ?? timeLimitSeconds)}`}
+              >
+                <Clock size={14} aria-hidden="true" /> Tiempo restante: {formatRemainingTime(remainingSeconds ?? timeLimitSeconds)}
+              </span>
             )}
-            <button className="btn btn-secondary" onClick={() => setPaused(value => !value)}>
-              {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-              {paused ? 'Reanudar' : 'Pausar'}
-            </button>
           </div>
 
           {submitError && <div className="alert alert-error" role="alert">{submitError}</div>}
 
-          {paused ? (
-            <div className="card" style={{ textAlign: 'center', padding: 40 }} role="status">
-              <Pause size={40} aria-hidden="true" style={{ marginBottom: 12 }} />
-              <p style={{ fontWeight: 700 }}>Cuestionario pausado</p>
+          <div className="card" style={{ marginBottom: 16 }}>
+            <h2 style={{ fontSize: '1.0625rem', marginBottom: 20 }}>{question.enunciado}</h2>
+            <div role="radiogroup" aria-label="Opciones de respuesta" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {(question.opciones || []).map(option => {
+                const selected = answers[question.id] === option.letra;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={timeExpired || submitting}
+                    onClick={() => selectAnswer(option)}
+                    className={selected ? 'btn btn-primary' : 'btn btn-secondary'}
+                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                  >
+                    <strong>{option.letra}</strong> <span>{option.texto}</span>
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <div className="card" style={{ marginBottom: 16 }}>
-              <h2 style={{ fontSize: '1.0625rem', marginBottom: 20 }}>{question.enunciado}</h2>
-              <div role="radiogroup" aria-label="Opciones de respuesta" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {(question.opciones || []).map(option => {
-                  const selected = answers[question.id] === option.letra;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => selectAnswer(option)}
-                      className={selected ? 'btn btn-primary' : 'btn btn-secondary'}
-                      style={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                    >
-                      <strong>{option.letra}</strong> <span>{option.texto}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          </div>
 
-          {!paused && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="btn btn-primary" onClick={handleNext} disabled={!answers[question.id] || submitting}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            {timeExpired && submitError && !submitting ? (
+              <button className="btn btn-primary" onClick={() => void submitAttempt()}>
+                <Send size={16} aria-hidden="true" /> Reintentar envío
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={handleNext} disabled={!answers[question.id] || submitting || timeExpired}>
                 {submitting ? 'Enviando…' : step < questions.length - 1 ? 'Guardar y continuar' : 'Enviar cuestionario'}
                 {step < questions.length - 1 ? <ChevronRight size={16} aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </AppLayout>
