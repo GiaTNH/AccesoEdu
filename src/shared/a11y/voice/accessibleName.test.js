@@ -18,12 +18,17 @@ describe('accessibleName', () => {
   it('never exposes password content', () => {
     document.body.innerHTML = '<label for="password">Contraseña</label><input id="password" type="password" value="secreto" />';
     const input = document.querySelector('input');
-    expect(describeElement(input)).toBe('Campo de contraseña, 7 caracteres');
+    expect(describeElement(input)).toBe('Campo de contraseña, siete caracteres');
   });
 
   it('describes checked checkboxes and selected tabs', () => {
     document.body.innerHTML = '<input type="checkbox" checked aria-label="Recibir avisos" /><div role="tablist"><button role="tab" aria-selected="true">General</button><button role="tab">Perfil</button></div>';
     expect(describeElement(document.querySelector('input'))).toBe('Recibir avisos, casilla, marcado');
-    expect(describeElement(document.querySelector('[aria-selected="true"]'))).toBe('General, pestaña, seleccionado, 1 de 2');
+    expect(describeElement(document.querySelector('[aria-selected="true"]'))).toBe('General, pestaña, seleccionado, uno de dos');
+  });
+
+  it('speaks small numeric labels as Spanish words to separate adjacent values', () => {
+    document.body.innerHTML = '<button aria-label="Pregunta 1">Abrir</button>';
+    expect(describeElement(document.querySelector('button'))).toBe('Pregunta uno, botón');
   });
 });

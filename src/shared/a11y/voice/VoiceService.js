@@ -5,6 +5,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   volume: 1,
   voiceName: '',
   localOnly: false,
+  welcomeMessage: '',
   mode: 'navigation',
 });
 
@@ -42,7 +43,8 @@ class VoiceService {
   unlock() {
     if (!this.settings.enabled || !this.isSupported() || this.hasUnlocked) return;
     this.hasUnlocked = true;
-    const welcome = 'Bienvenido a AccesoEdu. Estás en el sistema. Pulsa Alt más H para escuchar la ayuda de navegación por voz.';
+    const welcome = this.settings.welcomeMessage
+      || 'AccesoEdu. Pulsa Alt más H para escuchar la ayuda de navegación por voz.';
     this.speak(welcome);
   }
 

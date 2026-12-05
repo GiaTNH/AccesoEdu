@@ -1,7 +1,8 @@
 /* oxlint-disable react/only-export-components */
-import { createContext, useContext, useCallback, useEffect, useRef } from 'react';
+import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAccessibility } from './AccessibilityContext';
+import { useAuth } from './AuthContext';
 import { voiceService } from '../shared/a11y/voice/VoiceService';
 import { describeElement } from '../shared/a11y/voice/accessibleName';
 
@@ -20,10 +21,17 @@ const SpeechNavContext = createContext(fallbackSpeechNav);
 
 export function SpeechNavProvider({ children }) {
   const { prefs } = useAccessibility();
+  const { user } = useAuth();
   const location = useLocation();
   const enabled = prefs.voiceGuide;
   const focusTimer = useRef(null);
   const lastRoute = useRef('');
+  const [currentHour] = useState(() => new Date().getHours());
+  const firstName = user?.nombre?.trim().split(/\s+/)[0] || 'Usuario';
+  const greeting = currentHour < 12 ? 'Buenos días' : currentHour < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const welcomeMessage = location.pathname === '/dashboard'
+    ? `${greeting}, ${firstName}.`
+    : 'AccesoEdu. Pulsa Alt más H para escuchar la ayuda de navegación por voz.';
 
   const speak = useCallback((text, interrupt = true) => {
     voiceService.configure({
@@ -33,9 +41,10 @@ export function SpeechNavProvider({ children }) {
       volume: prefs.voiceVolume ?? 1,
       voiceName: prefs.voiceName || '',
       localOnly: prefs.voiceLocalOnly ?? false,
+      welcomeMessage,
     });
     return voiceService.speak(text, { interrupt });
-  }, [enabled, prefs.voiceSpeed, prefs.voicePitch, prefs.voiceVolume, prefs.voiceName, prefs.voiceLocalOnly]);
+  }, [enabled, prefs.voiceSpeed, prefs.voicePitch, prefs.voiceVolume, prefs.voiceName, prefs.voiceLocalOnly, welcomeMessage]);
 
   useEffect(() => {
     voiceService.configure({
@@ -45,24 +54,28 @@ export function SpeechNavProvider({ children }) {
       volume: prefs.voiceVolume ?? 1,
       voiceName: prefs.voiceName || '',
       localOnly: prefs.voiceLocalOnly ?? false,
+      welcomeMessage,
     });
     if (!enabled) voiceService.stop();
-  }, [enabled, prefs.voiceSpeed, prefs.voicePitch, prefs.voiceVolume, prefs.voiceName, prefs.voiceLocalOnly]);
+  }, [enabled, prefs.voiceSpeed, prefs.voicePitch, prefs.voiceVolume, prefs.voiceName, prefs.voiceLocalOnly, welcomeMessage]);
 
   useEffect(() => {
-    if (!enabled || lastRoute.current === location.pathname) return;
-    lastRoute.current = location.pathname;
+    const routeKey = `${location.pathname}:${location.pathname === '/dashboard' ? welcomeMessage : ''}`;
+    if (!enabled || lastRoute.current === routeKey) return;
+    lastRoute.current = routeKey;
     const heading = document.querySelector('h1')?.textContent?.trim();
     const title = heading || document.title?.replace(' | AccesoEdu', '') || 'AccesoEdu';
-    const timer = window.setTimeout(() => speak(`Página ${title}.`), 350);
+    const announcement = location.pathname === '/dashboard' ? welcomeMessage : `Página ${title}.`;
+    const timer = window.setTimeout(() => speak(announcement), 350);
     return () => window.clearTimeout(timer);
-  }, [enabled, location.pathname, speak]);
+  }, [enabled, location.pathname, speak, welcomeMessage]);
 
   useEffect(() => {
     if (!enabled) return undefined;
     const describeFocused = event => {
       const element = event.target;
       if (!(element instanceof Element)) return;
+      if (element.id === 'page-heading') return;
       window.clearTimeout(focusTimer.current);
       focusTimer.current = window.setTimeout(() => {
         const description = describeElement(element);
@@ -143,12 +156,15 @@ export function SpeechNavProvider({ children }) {
       volume: prefs.voiceVolume ?? 1,
       voiceName: prefs.voiceName || '',
       localOnly: prefs.voiceLocalOnly ?? false,
+      welcomeMessage,
     });
     voiceService.setEnabled(nextEnabled);
     if (nextEnabled && announceWelcome) {
-      voiceService.speak('Asistente de voz de AccesoEdu activado. Pulsa Alt más H para escuchar la ayuda.');
+      voiceService.speak(location.pathname === '/dashboard'
+        ? welcomeMessage
+        : 'Asistente de voz de AccesoEdu activado. Pulsa Alt más H para escuchar la ayuda.');
     }
-  }, [prefs.voiceSpeed, prefs.voicePitch, prefs.voiceVolume, prefs.voiceName, prefs.voiceLocalOnly]);
+  }, [location.pathname, prefs.voiceSpeed, prefs.voicePitch, prefs.voiceVolume, prefs.voiceName, prefs.voiceLocalOnly, welcomeMessage]);
 
   return (
     <SpeechNavContext.Provider value={{ enabled, speak, pause, resume, stop, setEnabled, readPage, getVoices, supported: voiceService.isSupported() }}>

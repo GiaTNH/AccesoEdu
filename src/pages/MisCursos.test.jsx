@@ -139,7 +139,7 @@ describe('admin course creation form', () => {
     });
     renderCoursesPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir curso' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Biología: Abrir curso' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Biología' });
     expect(dialog).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('admin course creation form', () => {
       }],
     });
     renderCoursesPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir curso' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Historia: Abrir curso' }));
     const dialog = await screen.findByRole('dialog', { name: 'Historia' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Editar curso' }));
 
@@ -254,7 +254,7 @@ describe('admin course creation form', () => {
       }],
     });
     renderCoursesPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir curso' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ciencias: Abrir curso' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ciencias' });
     await screen.findByRole('option', { name: 'Docente Uno' });
 
@@ -282,7 +282,7 @@ describe('admin course creation form', () => {
       }],
     });
     renderCoursesPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Abrir curso' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Historia: Abrir curso' }));
     const dialog = await screen.findByRole('dialog', { name: 'Historia' });
     const studentPicker = await within(dialog).findByRole('listbox', { name: 'Seleccionar estudiantes para matricular' });
     await user.selectOptions(studentPicker, 'student-1');

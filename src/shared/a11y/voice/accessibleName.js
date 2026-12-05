@@ -1,3 +1,15 @@
+const SMALL_NUMBER_WORDS = [
+  'cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve',
+  'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete',
+  'dieciocho', 'diecinueve', 'veinte',
+];
+
+function spokenText(value) {
+  return String(value || '').replace(/\b\d+\b/g, number => (
+    SMALL_NUMBER_WORDS[Number(number)] || number
+  ));
+}
+
 export function getAccessibleName(element) {
   if (!element) return '';
   const labelledBy = element.getAttribute?.('aria-labelledby');
@@ -62,10 +74,10 @@ export function describeElement(element) {
     }
   }
 
-  const detail = [name, spokenRole, states.join(', '), ...positionParts].filter(Boolean).join(', ');
+  const detail = [spokenText(name), spokenRole, spokenText(states.join(', ')), ...positionParts].filter(Boolean).join(', ');
   if (element.type === 'password') {
     const count = element.value?.length || 0;
-    return `Campo de contraseña, ${count} caracteres`;
+    return `Campo de contraseña, ${spokenText(count)} caracteres`;
   }
-  return detail;
+  return spokenText(detail);
 }

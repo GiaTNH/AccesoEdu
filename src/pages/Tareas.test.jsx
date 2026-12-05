@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -144,5 +144,39 @@ describe('student task submissions', () => {
       title: 'Guía corregida',
       type: 'tarea',
     }));
+  });
+
+  it('opens the reviewed activity archive grouped by course', async () => {
+    mocks.user = { id: 'teacher-tasks-1', rol: 'docente', institucion_id: 'institution-1' };
+    mocks.listCourses.mockResolvedValue({
+      ok: true,
+      data: [{ id: 'course-task-1', titulo: 'Matemática', docente_id: mocks.user.id }],
+    });
+    mocks.listDeliveries.mockResolvedValue({
+      ok: true,
+      data: [{
+        id: 'delivery-reviewed-1',
+        actividad_id: 'activity-task-1',
+        estado: 'calificada',
+        nota: 18,
+      }],
+    });
+
+    render(
+      <MemoryRouter>
+        <PageDraftProvider>
+          <Tareas />
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Actividades revisadas/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Actividades revisadas' });
+    expect(within(dialog).getByRole('heading', { name: 'Matemática' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Ejercicios' })).toBeInTheDocument();
+    expect(within(dialog).getByText('1 de 1 entregas calificadas')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar actividades revisadas' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -91,7 +91,7 @@ function CourseCard({ course, student }) {
         </div>
         <p className="dashboard-course-description">{course.descripcion || 'El docente todavía no agrega una descripción.'}</p>
         {course.categoria && <p className="dashboard-course-category">{course.categoria}</p>}
-        <Link className="btn btn-secondary" to={target}>
+        <Link className="btn btn-secondary" to={target} aria-label={`${course.titulo}: ${student ? 'Ver curso' : 'Abrir curso'}`}>
           {student ? 'Ver curso' : 'Abrir curso'}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
@@ -251,12 +251,12 @@ export default function Dashboard() {
       ]
     : teacher
       ? [
-          { icon: BookOpen, label: 'Cursos asignados', value: visibleCourses.length, to: '/cursos' },
-          { icon: Users, label: 'Estudiantes inscritos', value: activeStudents, to: '/calificaciones' },
+          { icon: BookOpen, label: 'Cursos asignados', value: visibleCourses.length, to: '/cursos', tone: 'courses' },
+          { icon: Users, label: 'Estudiantes inscritos', value: activeStudents, to: '/calificaciones', tone: 'students' },
           { icon: CalendarClock, label: 'Actividades del curso', value: activities.length, to: '/tareas' },
         ]
       : [
-          { icon: BookOpen, label: 'Cursos inscritos', value: visibleCourses.length, to: '/cursos' },
+          { icon: BookOpen, label: 'Cursos inscritos', value: visibleCourses.length, to: '/cursos', tone: 'courses' },
           { icon: CalendarClock, label: 'Tareas y evaluaciones', value: activities.length, to: '/tareas' },
           { icon: Send, label: 'Entregas enviadas', value: deliveries.length, to: '/tareas' },
         ];

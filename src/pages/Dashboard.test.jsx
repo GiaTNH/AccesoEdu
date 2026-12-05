@@ -78,6 +78,7 @@ describe('role dashboard', () => {
     expect(screen.getByText('Práctica de álgebra')).toBeInTheDocument();
     expect(screen.getByText('Matemática')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cursos inscritos: 1' })).toHaveAttribute('href', '/cursos');
+    expect(screen.getByRole('link', { name: 'Matemática: Ver curso' })).toBeInTheDocument();
   });
 
   it('uses a history-themed cover for social sciences courses', async () => {

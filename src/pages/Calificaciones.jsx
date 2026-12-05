@@ -161,7 +161,7 @@ export default function Calificaciones() {
               return (
                 <details
                   key={student.id}
-                  className="card"
+                  className="card student-grade-accordion"
                   open={Boolean(expandedStudents[student.id])}
                   onToggle={event => {
                     const isOpen = event.currentTarget.open;
@@ -172,42 +172,71 @@ export default function Calificaciones() {
                     ));
                   }}
                 >
-                  <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-                    {student.nombre}
-                    <span style={{ color: 'var(--text-sec)', fontWeight: 400, marginLeft: 8 }}>
-                      {gradedCount} calificada(s) · {studentDeliveries.length} entrega(s) · {studentQuizAttempts.length} evaluación(es)
+                  <summary className="student-grade-summary">
+                    <span className="student-grade-name">{student.nombre}</span>
+                    <span className="student-grade-counts">
+                      <span>{gradedCount} calificadas</span>
+                      <span>{studentDeliveries.length} entregas</span>
+                      <span>{studentQuizAttempts.length} evaluaciones</span>
                     </span>
                   </summary>
-                  <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>
+                  <div className="student-grade-details">
                     {studentDeliveries.length === 0 && studentQuizAttempts.length === 0 ? (
                       <p style={{ color: 'var(--text-sec)' }}>Este estudiante aún no tiene entregas.</p>
-                    ) : studentDeliveries.map(delivery => (
-                      <article key={delivery.id} className="grade-record-card">
-                        <div>
-                          <span className="chip chip-neutral">{delivery.actividades?.cursos?.titulo || 'Curso'}</span>
-                          <h3>{delivery.actividades?.titulo || 'Actividad'}</h3>
-                        </div>
-                        <p>Estado: <strong>{delivery.estado}</strong></p>
-                        {delivery.nota !== null && <p className="grade-record-score">Nota: {delivery.nota}</p>}
-                        {delivery.estado === 'calificada' && (
-                          <p className="grade-record-meta">
-                            Calificado por {delivery.calificador?.nombre || 'Docente no registrado'}
-                            {delivery.calificada_en ? ` · ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(new Date(delivery.calificada_en))}` : ''}
-                          </p>
-                        )}
-                        {delivery.comentario && <p className="grade-record-feedback">{delivery.comentario}</p>}
-                      </article>
-                    ))}
+                    ) : null}
+                    {studentDeliveries.length > 0 && (
+                      <div className="grade-table-scroll">
+                        <table className="data-table grade-table admin-grade-table">
+                          <caption>Actividades y notas de {student.nombre}</caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Curso</th>
+                              <th scope="col">Actividad</th>
+                              <th scope="col">Estado</th>
+                              <th scope="col">Nota</th>
+                              <th scope="col">Retroalimentación</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {studentDeliveries.map(delivery => (
+                              <tr key={delivery.id}>
+                                <td>{delivery.actividades?.cursos?.titulo || 'Curso'}</td>
+                                <th scope="row">{delivery.actividades?.titulo || 'Actividad'}</th>
+                                <td>{delivery.estado}</td>
+                                <td>{delivery.nota === null || delivery.nota === undefined ? 'Pendiente' : `${delivery.nota}`}</td>
+                                <td className="grade-table-feedback">
+                                  {delivery.comentario}
+                                  {delivery.estado === 'calificada' && (
+                                    <span className="grade-table-meta">
+                                      Calificado por {delivery.calificador?.nombre || 'Docente no registrado'}
+                                      {delivery.calificada_en ? ` · ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(new Date(delivery.calificada_en))}` : ''}
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                     {studentQuizAttempts.length > 0 && (
-                      <section aria-label={`Evaluaciones de ${student.nombre}`}>
-                        <h3 style={{ fontWeight: 800, marginBottom: 8 }}>Cuestionarios</h3>
-                        {studentQuizAttempts.map(attempt => (
-                          <article key={attempt.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 10 }}>
-                            <h4 style={{ fontWeight: 700 }}>{attempt.cuestionarios?.titulo || 'Cuestionario'}</h4>
-                            <p>{attempt.puntaje_pct}% · {attempt.aprobado ? 'Aprobado' : 'No aprobado'}</p>
-                            <p style={{ color: 'var(--text-sec)', fontSize: '0.8rem' }}>{attempt.cuestionarios?.cursos?.titulo || 'Curso'} · {attempt.realizado_en ? new Date(attempt.realizado_en).toLocaleDateString('es-PE') : ''}</p>
-                          </article>
-                        ))}
+                      <section className="grade-table-scroll" aria-label={`Evaluaciones de ${student.nombre}`}>
+                        <table className="data-table grade-table admin-grade-table">
+                          <caption>Cuestionarios de {student.nombre}</caption>
+                          <thead>
+                            <tr><th scope="col">Curso</th><th scope="col">Cuestionario</th><th scope="col">Resultado</th><th scope="col">Fecha</th></tr>
+                          </thead>
+                          <tbody>
+                            {studentQuizAttempts.map(attempt => (
+                              <tr key={attempt.id}>
+                                <td>{attempt.cuestionarios?.cursos?.titulo || 'Curso'}</td>
+                                <th scope="row">{attempt.cuestionarios?.titulo || 'Cuestionario'}</th>
+                                <td>{attempt.puntaje_pct}% · {attempt.aprobado ? 'Aprobado' : 'No aprobado'}</td>
+                                <td>{attempt.realizado_en ? new Date(attempt.realizado_en).toLocaleDateString('es-PE') : '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </section>
                     )}
                   </div>
@@ -238,7 +267,9 @@ export default function Calificaciones() {
                       <span className="grade-status-icon"><CheckCircle size={22} aria-hidden="true" /></span>
                       <div className="grade-status-content">
                         <strong>Actividad calificada</strong>
-                        <span className="grade-status-score">Nota: {delivery.nota} / {scaleMaximum}</span>
+                        <span className={`grade-score-badge ${getGradeTone(delivery.nota, scaleMinimum, scaleMaximum)}`}>
+                          Nota: {delivery.nota} / {scaleMaximum}
+                        </span>
                         {delivery.comentario && <p>{delivery.comentario}</p>}
                         {delivery.calificada_en && <span className="grade-status-date">Calificada el {new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' }).format(new Date(delivery.calificada_en))}</span>}
                       </div>
