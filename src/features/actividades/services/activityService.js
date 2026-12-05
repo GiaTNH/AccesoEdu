@@ -10,6 +10,7 @@ import {
   getActivityAttachmentPath,
   validateActivityAttachment,
 } from './activityAttachments';
+import { getOptionLetter } from '../utils/questionOptions';
 
 export const activityService = {
   async attachSignedUrls(activities) {
@@ -74,10 +75,10 @@ export const activityService = {
       if (question.type !== 'texto') {
         const options = question.options.map((text, optionIndex) => ({
           pregunta_id: questionInsert.data.id,
-          letra: String.fromCharCode(65 + optionIndex),
+          letra: getOptionLetter(optionIndex),
           texto: String(text).trim(),
           es_correcta: question.correctLetters
-            ? question.correctLetters.includes(String.fromCharCode(65 + optionIndex))
+            ? question.correctLetters.includes(getOptionLetter(optionIndex))
             : optionIndex === question.correctIndex,
         })).filter(option => option.texto);
         if (options.length < 2) return { ok: false, error: 'Cada pregunta debe tener al menos dos opciones válidas.' };

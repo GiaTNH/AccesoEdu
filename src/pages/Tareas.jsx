@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarClock, CheckCircle, ClipboardCheck, Download, Paperclip, Pencil, Send, X } from 'lucide-react';
+import { CalendarClock, CheckCircle, ClipboardCheck, Download, Paperclip, Pencil, Plus, Send, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AppLayout, announce } from '../components/AppLayout';
 import { useAuth } from '../context/AuthContext';
 import { activityService } from '../features/actividades/services/activityService';
+import { getOptionLetter } from '../features/actividades/utils/questionOptions';
 import { courseService } from '../features/courses/services/courseService';
 import { getVisibleCoursesForUser } from '../features/courses/utils/courseVisibility';
 import { gradeService } from '../features/calificaciones/services/gradeService';
@@ -328,9 +329,14 @@ export default function Tareas() {
       )}
 
       {!loading && !pageError && isTeacher && visibleCourses.length > 0 && (
-        <form className="card activity-create-form" onSubmit={createActivity} aria-labelledby="create-activity-title">
-          <h2 id="create-activity-title" style={{ fontWeight: 800, marginBottom: 8 }}>Publicar una actividad</h2>
-          <p style={{ color: 'var(--text-sec)', marginBottom: 18 }}>La actividad aparecerá a estudiantes matriculados y se agregará al calendario del curso.</p>
+        <form className="card activity-create-form activity-create-form--activity" onSubmit={createActivity} aria-labelledby="create-activity-title">
+          <header className="activity-create-header">
+            <span className="activity-create-icon activity-create-icon--activity"><CalendarClock size={23} aria-hidden="true" /></span>
+            <div>
+              <h2 id="create-activity-title">Publicar actividad</h2>
+              <p>La actividad aparecerá a estudiantes matriculados y se agregará al calendario del curso.</p>
+            </div>
+          </header>
           <div className="activity-form-grid">
             <div className="form-group">
               <label className="form-label" htmlFor="activity-course">Curso</label>
@@ -383,9 +389,14 @@ export default function Tareas() {
       )}
 
       {!loading && !pageError && isTeacher && visibleCourses.length > 0 && (
-        <form className="card activity-create-form" onSubmit={createQuiz} aria-labelledby="create-quiz-title">
-          <h2 id="create-quiz-title" style={{ fontWeight: 800, marginBottom: 8 }}>Constructor de cuestionarios</h2>
-          <p style={{ color: 'var(--text-sec)', marginBottom: 18 }}>Crea preguntas con calificación automática y retroalimentación.</p>
+        <form className="card activity-create-form activity-create-form--quiz" onSubmit={createQuiz} aria-labelledby="create-quiz-title">
+          <header className="activity-create-header">
+            <span className="activity-create-icon activity-create-icon--quiz"><ClipboardCheck size={23} aria-hidden="true" /></span>
+            <div>
+              <h2 id="create-quiz-title">Cuestionario</h2>
+              <p>Crea preguntas con calificación automática y retroalimentación.</p>
+            </div>
+          </header>
           <div className="activity-form-grid">
             <div className="form-group">
               <label className="form-label" htmlFor="quiz-title">Título del cuestionario</label>
@@ -401,7 +412,7 @@ export default function Tareas() {
             </div>
           </div>
           {quizDraft.questions.map((question, questionIndex) => (
-            <fieldset className="card" key={questionIndex} style={{ marginTop: 14 }}>
+            <fieldset className="card quiz-question-card" key={questionIndex}>
               <legend>Pregunta {questionIndex + 1}</legend>
               <div className="form-group">
                 <label className="form-label" htmlFor={`quiz-question-${questionIndex}`}>Enunciado</label>
@@ -424,38 +435,59 @@ export default function Tareas() {
                   <option value="texto">Texto</option>
                 </select>
               </div>
-              {question.type !== 'texto' && question.options.map((option, optionIndex) => (
-                <div className="form-group" key={optionIndex}>
-                  <label className="form-label" htmlFor={`quiz-option-${questionIndex}-${optionIndex}`}>Opción {String.fromCharCode(65 + optionIndex)}</label>
-                  <input id={`quiz-option-${questionIndex}-${optionIndex}`} className="form-input" required value={option} onChange={event => setQuizDraft(current => ({
+              {question.type !== 'texto' && (
+                <div className="quiz-options-grid">
+                  {question.options.map((option, optionIndex) => {
+                    const optionLetter = getOptionLetter(optionIndex);
+                    return (
+                      <div className="form-group quiz-option-field" key={optionIndex}>
+                        <label className="form-label" htmlFor={`quiz-option-${questionIndex}-${optionIndex}`}>Opción {optionLetter}</label>
+                        <input id={`quiz-option-${questionIndex}-${optionIndex}`} className="form-input" required value={option} onChange={event => setQuizDraft(current => ({
+                          ...current,
+                          questions: current.questions.map((item, index) => index === questionIndex
+                            ? { ...item, options: item.options.map((value, indexOption) => indexOption === optionIndex ? event.target.value : value) }
+                            : item),
+                        }))} />
+                        {question.type === 'multiple' ? (
+                          <label className="quiz-correct-answer">
+                            <input type="checkbox" checked={(question.correctLetters || []).includes(optionLetter)} onChange={event => setQuizDraft(current => ({
+                              ...current,
+                              questions: current.questions.map((item, index) => {
+                                if (index !== questionIndex) return item;
+                                const selected = new Set(item.correctLetters || []);
+                                if (event.target.checked) selected.add(optionLetter); else selected.delete(optionLetter);
+                                return { ...item, correctLetters: [...selected] };
+                              }),
+                            }))} /> Respuesta correcta
+                          </label>
+                        ) : (
+                          <label className="quiz-correct-answer">
+                            <input type="radio" name={`correct-${questionIndex}`} checked={question.correctIndex === optionIndex} onChange={() => setQuizDraft(current => ({
+                              ...current,
+                              questions: current.questions.map((item, index) => index === questionIndex ? { ...item, correctIndex: optionIndex } : item),
+                            }))} /> Respuesta correcta
+                          </label>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {question.type !== 'texto' && question.type !== 'verdadero_falso' && (
+                <button
+                  type="button"
+                  className="btn btn-secondary quiz-add-option"
+                  aria-label={`Agregar alternativa a la pregunta ${questionIndex + 1}`}
+                  onClick={() => setQuizDraft(current => ({
                     ...current,
                     questions: current.questions.map((item, index) => index === questionIndex
-                      ? { ...item, options: item.options.map((value, indexOption) => indexOption === optionIndex ? event.target.value : value) }
+                      ? { ...item, options: [...item.options, ''] }
                       : item),
-                  }))} />
-                  {question.type === 'multiple' ? (
-                    <label>
-                      <input type="checkbox" checked={(question.correctLetters || []).includes(String.fromCharCode(65 + optionIndex))} onChange={event => setQuizDraft(current => ({
-                        ...current,
-                        questions: current.questions.map((item, index) => {
-                          if (index !== questionIndex) return item;
-                          const letter = String.fromCharCode(65 + optionIndex);
-                          const selected = new Set(item.correctLetters || []);
-                          if (event.target.checked) selected.add(letter); else selected.delete(letter);
-                          return { ...item, correctLetters: [...selected] };
-                        }),
-                      }))} /> Respuesta correcta
-                    </label>
-                  ) : (
-                    <label>
-                      <input type="radio" name={`correct-${questionIndex}`} checked={question.correctIndex === optionIndex} onChange={() => setQuizDraft(current => ({
-                        ...current,
-                        questions: current.questions.map((item, index) => index === questionIndex ? { ...item, correctIndex: optionIndex } : item),
-                      }))} /> Respuesta correcta
-                    </label>
-                  )}
-                </div>
-              ))}
+                  }))}
+                >
+                  <Plus size={16} aria-hidden="true" /> Agregar alternativa
+                </button>
+              )}
             </fieldset>
           ))}
           <div className="activity-create-footer">
