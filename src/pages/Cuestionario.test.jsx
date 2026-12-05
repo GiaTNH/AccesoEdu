@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -49,7 +49,10 @@ describe('student quiz submission', () => {
     });
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it('sends selected answers to server scoring and displays the returned threshold', async () => {
     render(
@@ -84,5 +87,54 @@ describe('student quiz submission', () => {
 
     expect(await screen.findByRole('heading', { name: 'Evaluación inicial' })).toBeInTheDocument();
     expect(mocks.listQuizzes).toHaveBeenCalledWith('course-1', 'quiz-2');
+  });
+
+  it('counts down, has no pause control, and submits automatically when time expires', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
+    mocks.listQuizzes.mockResolvedValueOnce({
+      ok: true,
+      data: [{
+        id: 'quiz-timer',
+        titulo: 'Evaluación cronometrada',
+        tiempo_limite_minutos: 1,
+        preguntas: [{
+          id: 'question-timer',
+          enunciado: 'Pregunta con tiempo',
+          orden: 1,
+          opciones: [{ id: 'option-timer', letra: 'A', texto: 'Respuesta' }],
+        }],
+      }],
+    });
+
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={['/cuestionario/course-timer/quiz-timer']}>
+          <PageDraftProvider>
+            <Routes>
+              <Route path="/cuestionario/:cursoId/:quizId" element={<Cuestionario />} />
+            </Routes>
+          </PageDraftProvider>
+        </MemoryRouter>,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('timer')).toHaveTextContent('01:00');
+    expect(screen.queryByRole('button', { name: /pausar|reanudar/i })).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.getByRole('timer')).toHaveTextContent('00:59');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(59000);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('heading', { name: 'Cuestionario enviado' })).toBeInTheDocument();
+    expect(mocks.submitQuiz).toHaveBeenCalledWith('quiz-timer', {});
   });
 });
