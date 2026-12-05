@@ -742,6 +742,12 @@
   background: linear-gradient(120deg, var(--surface), var(--bg));
 }
 .content-material-card > div { min-width: 0; }
+.content-material-actions,.content-material-edit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.content-material-edit-form { display: grid; gap: 10px; margin-top: 12px; }
+.content-material-edit-actions { justify-content: flex-end; }
+.content-transcription-action { display: grid; justify-items: start; gap: 6px; }
+.content-transcription-action p { margin: 0; color: var(--text-sec); font-size: .82rem; }
+.content-generated-subtitles { padding: 10px 12px; border-radius: 10px; color: var(--success); background: var(--success-bg); font-size: .82rem; }
 .grade-form {
   display: grid;
   grid-template-columns: minmax(130px, 0.5fr) minmax(0, 1.5fr) auto;
