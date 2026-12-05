@@ -52,6 +52,27 @@ const accessibilityProfileOverrides = {
     lectura_sin_distracciones: true,
   },
 };
+const accessibilityPreferenceColumns = {
+  fontSize: 'tamano_fuente_pct',
+  contrast: 'contraste',
+  subtitles: 'subtitulos',
+  reduceMotion: 'reducir_animaciones',
+  voiceGuide: 'guia_voz',
+  cursorLarge: 'cursor_grande',
+  highlightLinks: 'resaltar_enlaces',
+  readingRuler: 'regla_lectura',
+  distractionFree: 'lectura_sin_distracciones',
+};
+const accessibilityBooleanFields = new Set([
+  'subtitles',
+  'reduceMotion',
+  'voiceGuide',
+  'cursorLarge',
+  'highlightLinks',
+  'readingRuler',
+  'distractionFree',
+]);
+const allowedContrasts = new Set(['normal', 'alto', 'oscuro', 'alto-amarillo', 'daltonismo']);
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -64,22 +85,6 @@ function getAccessibilitySettings(profile: string) {
   if (!Object.prototype.hasOwnProperty.call(accessibilityProfileOverrides, profile)) return null;
   const overrides = accessibilityProfileOverrides[profile as keyof typeof accessibilityProfileOverrides];
   return { ...defaultAccessibilitySettings, ...overrides };
-}
-
-async function saveAccessibilitySettings(
-  admin: ReturnType<typeof createClient>,
-  userId: string,
-  profile: string,
-) {
-  const settings = getAccessibilitySettings(profile);
-  if (!settings) return { ok: false };
-  const { error } = await admin.from('preferencias_accesibilidad').upsert({
-    usuario_id: userId,
-    ...settings,
-    actualizado_en: new Date().toISOString(),
-  }, { onConflict: 'usuario_id' });
-  if (error) console.error('Error al guardar preferencias iniciales de accesibilidad.', error);
-  return { ok: !error };
 }
 
 Deno.serve(async (request) => {
@@ -161,32 +166,75 @@ Deno.serve(async (request) => {
       });
     }
 
-    if (body.action === 'apply-accessibility-profile') {
+    if (body.action === 'get-accessibility-preferences'
+      || body.action === 'update-accessibility-preferences') {
       const userId = typeof body.userId === 'string' ? body.userId : '';
-      const profile = typeof body.profile === 'string' ? body.profile : '';
-      if (!getAccessibilitySettings(profile)) {
-        return jsonResponse({ error: 'El perfil inicial de accesibilidad no es válido.' }, 400);
-      }
-
       const { data: target, error: targetError } = await admin.from('usuarios')
-        .select('id, rol, activo')
+        .select('id, rol')
         .eq('id', userId)
         .eq('institucion_id', actor.institucion_id)
         .maybeSingle();
       if (targetError) return jsonResponse({ error: 'No se pudo validar el usuario.' }, 500);
       if (!target) return jsonResponse({ error: 'El usuario no existe en tu institución.' }, 404);
-      if (target.rol !== 'estudiante' || !target.activo) {
-        return jsonResponse({ error: 'Solo se puede preparar el perfil de un estudiante activo.' }, 409);
+      if (target.rol !== 'estudiante') {
+        return jsonResponse({ error: 'Solo se pueden editar las preferencias de estudiantes.' }, 409);
       }
 
-      const { data: account, error: accountError } = await admin.auth.admin.getUserById(target.id);
-      if (accountError || !account.user) return jsonResponse({ error: 'No se pudo validar la cuenta del estudiante.' }, 500);
-      if (account.user.last_sign_in_at) {
-        return jsonResponse({ error: 'El estudiante ya ingresó. Puede configurar sus preferencias desde Accesibilidad.' }, 409);
+      if (body.action === 'get-accessibility-preferences') {
+        const columns = Object.values(accessibilityPreferenceColumns).join(', ');
+        const { data: storedPreferences, error: preferencesError } = await admin
+          .from('preferencias_accesibilidad')
+          .select(columns)
+          .eq('usuario_id', target.id)
+          .maybeSingle();
+        if (preferencesError) return jsonResponse({ error: 'No se pudieron cargar las preferencias de accesibilidad.' }, 500);
+        if (!storedPreferences) return jsonResponse({ error: 'El estudiante aún no tiene preferencias guardadas.' }, 404);
+
+        const preferences = Object.fromEntries(
+          Object.entries(accessibilityPreferenceColumns).map(([field, column]) => [field, storedPreferences[column]]),
+        );
+        return jsonResponse({ preferences });
       }
 
-      const saved = await saveAccessibilitySettings(admin, target.id, profile);
-      if (!saved.ok) return jsonResponse({ error: 'No se pudieron guardar las preferencias iniciales.' }, 500);
+      const requestedPreferences = body.preferences;
+      if (!requestedPreferences || typeof requestedPreferences !== 'object' || Array.isArray(requestedPreferences)) {
+        return jsonResponse({ error: 'Las preferencias solicitadas no son válidas.' }, 400);
+      }
+
+      const entries = Object.entries(requestedPreferences);
+      if (entries.length === 0 || entries.some(
+        ([field]) => !Object.prototype.hasOwnProperty.call(accessibilityPreferenceColumns, field),
+      )) {
+        return jsonResponse({ error: 'Selecciona al menos un ajuste válido de accesibilidad.' }, 400);
+      }
+
+      const updates: Record<string, unknown> = {};
+      for (const [field, value] of entries) {
+        if (field === 'fontSize') {
+          if (typeof value !== 'number' || !Number.isInteger(value) || value < 100 || value > 200) {
+            return jsonResponse({ error: 'El tamaño de letra debe estar entre 100 y 200%.' }, 400);
+          }
+        } else if (field === 'contrast') {
+          if (typeof value !== 'string' || !allowedContrasts.has(value)) {
+            return jsonResponse({ error: 'El contraste seleccionado no es válido.' }, 400);
+          }
+        } else if (accessibilityBooleanFields.has(field) && typeof value !== 'boolean') {
+          return jsonResponse({ error: `El valor de ${field} debe ser verdadero o falso.` }, 400);
+        }
+        updates[accessibilityPreferenceColumns[field as keyof typeof accessibilityPreferenceColumns]] = value;
+      }
+
+      const { data: updatedPreference, error: updatePreferenceError } = await admin
+        .from('preferencias_accesibilidad')
+        .update({ ...updates, actualizado_en: new Date().toISOString() })
+        .eq('usuario_id', target.id)
+        .select('usuario_id')
+        .maybeSingle();
+      if (updatePreferenceError) {
+        console.error('Error al actualizar preferencias de accesibilidad del estudiante.', updatePreferenceError);
+        return jsonResponse({ error: 'No se pudieron guardar las preferencias de accesibilidad.' }, 500);
+      }
+      if (!updatedPreference) return jsonResponse({ error: 'No se encontraron preferencias para actualizar.' }, 404);
       return jsonResponse({ ok: true });
     }
 
