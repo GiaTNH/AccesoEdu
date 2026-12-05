@@ -9,12 +9,12 @@ import { activityService } from '../features/actividades/services/activityServic
 import { useFeatureData } from '../shared/hooks/useFeatureData';
 
 export default function Cuestionario() {
-  const { cursoId } = useParams();
+  const { cursoId, quizId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data: quizzes, loading, error, warning } = useFeatureData(
-    () => activityService.listQuizzes(cursoId),
-    [user?.id, cursoId],
+    () => activityService.listQuizzes(cursoId, quizId),
+    [user?.id, cursoId, quizId],
     'quiz:list',
   );
   const quiz = quizzes[0];

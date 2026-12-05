@@ -99,17 +99,28 @@ export const activityService = {
       .upsert({ estudiante_id: studentId, cuestionario_id: quizId, minutos_extra: minutes }, { onConflict: 'estudiante_id,cuestionario_id' });
     return error ? { ok: false, error: error.message } : { ok: true };
   },
-  async listQuizzes(courseId) {
+  async listQuizzes(courseId, quizId) {
     if (!supabase) return { ok: false, error: 'El servicio no está configurado.' };
-    const { data, error } = await supabase
+    let query = supabase
       .from('cuestionarios')
       .select(`
         id,titulo,tiempo_limite_minutos,
         preguntas(id,enunciado,tipo,orden,opciones(id,letra,texto))
       `)
       .eq('curso_id', courseId)
-      .order('creado_en', { ascending: true })
-      .limit(1);
+      .order('creado_en', { ascending: true });
+    query = quizId ? query.eq('id', quizId) : query.limit(1);
+    const { data, error } = await query;
+    return error ? { ok: false, error: error.message } : { ok: true, data: data || [] };
+  },
+  async listQuizzesByCourses(courseIds) {
+    if (courseIds.length === 0) return { ok: true, data: [] };
+    if (!supabase) return { ok: false, error: 'El servicio no está configurado.' };
+    const { data, error } = await supabase
+      .from('cuestionarios')
+      .select('id,curso_id,titulo,tiempo_limite_minutos')
+      .in('curso_id', courseIds)
+      .order('creado_en', { ascending: true });
     return error ? { ok: false, error: error.message } : { ok: true, data: data || [] };
   },
   async listByCourse(courseId) {

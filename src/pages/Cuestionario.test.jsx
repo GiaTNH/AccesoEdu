@@ -57,6 +57,7 @@ describe('student quiz submission', () => {
         <PageDraftProvider>
           <Routes>
             <Route path="/cuestionario/:cursoId" element={<Cuestionario />} />
+            <Route path="/cuestionario/:cursoId/:quizId" element={<Cuestionario />} />
           </Routes>
         </PageDraftProvider>
       </MemoryRouter>,
@@ -68,5 +69,20 @@ describe('student quiz submission', () => {
     expect(await screen.findByText('Obtuviste 75%.')).toBeInTheDocument();
     expect(screen.getByText(/mínimo 50%/)).toBeInTheDocument();
     expect(mocks.submitQuiz).toHaveBeenCalledWith('quiz-1', { 'question-1': 'A' });
+  });
+
+  it('loads the selected quiz instead of another quiz from the same course', async () => {
+    render(
+      <MemoryRouter initialEntries={['/cuestionario/course-1/quiz-2']}>
+        <PageDraftProvider>
+          <Routes>
+            <Route path="/cuestionario/:cursoId/:quizId" element={<Cuestionario />} />
+          </Routes>
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Evaluación inicial' })).toBeInTheDocument();
+    expect(mocks.listQuizzes).toHaveBeenCalledWith('course-1', 'quiz-2');
   });
 });
