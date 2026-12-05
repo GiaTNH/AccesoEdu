@@ -7,6 +7,7 @@ const rls = read('database/migrations/0003_rls_storage.sql');
 const users = read('database/migrations/0004_sp_functions.sql');
 const signup = read('database/migrations/0002b_pending_auth_provisioning.sql');
 const initialAccessibilityProfiles = read('database/migrations/20261208_initial_accessibility_profiles.sql');
+const accessibilityPermissions = read('database/migrations/20261209_service_role_accessibility_permissions.sql');
 const activity = read('database/migrations/0005_sp_functions_rest.sql');
 const workflows = read('database/migrations/20261203_academic_workflows.sql');
 const registration = read('supabase/functions/registrar-institucion/index.ts');
@@ -98,5 +99,12 @@ describe('Supabase migration contract', () => {
     expect(userProvisioning).toMatch(/last_sign_in_at: authAccounts\.get\(profile\.id\)/);
     expect(adminPage).toMatch(/Los demás ajustes personalizados del estudiante se conservan/);
     expect(adminPage).toMatch(/Editar accesibilidad de \$\{account\.nombre\}/);
+  });
+
+  it('grants the admin Edge Function only the required preference privileges', () => {
+    expect(rls).toMatch(/GRANT SELECT ON TABLE public\.preferencias_accesibilidad TO service_role/i);
+    expect(rls).toMatch(/GRANT UPDATE \([\s\S]*?actualizado_en[\s\S]*?\) ON public\.preferencias_accesibilidad TO service_role/i);
+    expect(accessibilityPermissions).toMatch(/GRANT SELECT ON TABLE public\.preferencias_accesibilidad TO service_role/i);
+    expect(accessibilityPermissions).toMatch(/GRANT UPDATE \([\s\S]*?actualizado_en[\s\S]*?\) ON public\.preferencias_accesibilidad TO service_role/i);
   });
 });
