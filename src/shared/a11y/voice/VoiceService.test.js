@@ -5,6 +5,7 @@ describe('VoiceService', () => {
   beforeEach(() => {
     voiceService.queue = [];
     voiceService.active = null;
+    voiceService.hasUnlocked = false;
     voiceService.configure({ enabled: false });
   });
 
@@ -47,5 +48,26 @@ describe('VoiceService', () => {
     expect(utterances).toHaveLength(1);
     expect(utterances[0].text).toBe('Prueba de audio');
     expect(utterances[0].voice).toBe(spanishVoice);
+  });
+
+  it('announces the current greeting when voice navigation unlocks on the dashboard', () => {
+    const utterances = [];
+    class MockUtterance {
+      constructor(text) {
+        this.text = text;
+      }
+    }
+    window.SpeechSynthesisUtterance = MockUtterance;
+    window.speechSynthesis = {
+      getVoices: () => [],
+      speak: utterance => utterances.push(utterance),
+      cancel: vi.fn(),
+      resume: vi.fn(),
+    };
+    voiceService.configure({ enabled: true, welcomeMessage: 'Buenos días, Ana.' });
+
+    voiceService.unlock();
+
+    expect(utterances[0].text).toBe('Buenos días, Ana.');
   });
 });

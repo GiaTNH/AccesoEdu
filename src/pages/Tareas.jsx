@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarClock, CheckCircle, ClipboardCheck, Download, Paperclip, Pencil, Send, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AppLayout, announce } from '../components/AppLayout';
@@ -43,8 +43,11 @@ export default function Tareas() {
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [actionWarning, setActionWarning] = useState('');
+  const [showReviewedActivities, setShowReviewedActivities] = useState(false);
   const [submissionFileInputVersion, setSubmissionFileInputVersion] = useState(0);
   const [createFileInputVersion, setCreateFileInputVersion] = useState(0);
+  const reviewedTriggerRef = useRef(null);
+  const reviewedDialogRef = useRef(null);
   const [quizDraft, setQuizDraft] = useState({
     title: '',
     timeLimitMinutes: 30,
@@ -94,6 +97,48 @@ export default function Tareas() {
   const pageError = coursesError || activitiesError || deliveriesError;
   const pageWarning = [coursesWarning, activitiesWarning, deliveriesWarning].filter(Boolean).join(' ');
   const deliveryByActivity = new Map(deliveries.map(delivery => [delivery.actividad_id, delivery]));
+  const reviewedByCourse = visibleCourses.map(course => ({
+    course,
+    activities: activities.filter(activity => activity.curso_id === course.id
+      && deliveries.some(delivery => delivery.actividad_id === activity.id && delivery.estado === 'calificada')),
+  })).filter(group => group.activities.length > 0);
+
+  useEffect(() => {
+    if (!showReviewedActivities) return undefined;
+    const dialog = reviewedDialogRef.current;
+    const trigger = reviewedTriggerRef.current;
+    const closeButton = dialog?.querySelector('[data-dialog-close]');
+    closeButton?.focus();
+    const handleKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowReviewedActivities(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(dialog?.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) || []);
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [showReviewedActivities]);
 
   const createActivity = async event => {
     event.preventDefault();
@@ -423,6 +468,90 @@ export default function Tareas() {
             </button>
           </div>
         </form>
+      )}
+
+      {!loading && !pageError && isTeacher && visibleCourses.length > 0 && (
+        <section className="reviewed-activities-section" aria-label="Historial de actividades revisadas">
+          <div>
+            <h2>Historial de revisión</h2>
+            <p>Consulta las actividades que ya tienen entregas calificadas, organizadas por curso.</p>
+          </div>
+          <button
+            ref={reviewedTriggerRef}
+            type="button"
+            className="btn btn-secondary"
+            aria-haspopup="dialog"
+            aria-expanded={showReviewedActivities}
+            onClick={() => setShowReviewedActivities(true)}
+          >
+            <ClipboardCheck size={17} aria-hidden="true" />
+            Actividades revisadas
+            <span className="reviewed-activities-count">{reviewedByCourse.reduce((count, group) => count + group.activities.length, 0)}</span>
+          </button>
+        </section>
+      )}
+
+      {showReviewedActivities && (
+        <div
+          className="reviewed-activities-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setShowReviewedActivities(false);
+          }}
+        >
+          <section
+            ref={reviewedDialogRef}
+            className="reviewed-activities-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reviewed-activities-title"
+            aria-describedby="reviewed-activities-description"
+          >
+            <header className="reviewed-activities-header">
+              <div>
+                <span className="chip chip-teal"><ClipboardCheck size={14} aria-hidden="true" /> Archivo académico</span>
+                <h2 id="reviewed-activities-title">Actividades revisadas</h2>
+                <p id="reviewed-activities-description">Actividades con entregas calificadas, agrupadas por curso.</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-icon"
+                data-dialog-close
+                aria-label="Cerrar actividades revisadas"
+                onClick={() => setShowReviewedActivities(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="reviewed-activities-content">
+              {reviewedByCourse.length === 0 ? (
+                <p className="reviewed-activities-empty">Todavía no hay actividades con entregas calificadas.</p>
+              ) : reviewedByCourse.map(({ course, activities: courseActivities }) => (
+                <section key={course.id} className="reviewed-course-group" aria-labelledby={`reviewed-course-${course.id}`}>
+                  <h3 id={`reviewed-course-${course.id}`}>{course.titulo}</h3>
+                  <div className="reviewed-activity-grid">
+                    {courseActivities.map(activity => {
+                      const gradedDeliveries = deliveries.filter(delivery =>
+                        delivery.actividad_id === activity.id && delivery.estado === 'calificada'
+                      );
+                      const allDeliveries = deliveries.filter(delivery => delivery.actividad_id === activity.id);
+                      return (
+                        <article key={activity.id} className="reviewed-activity-card">
+                          <div className="reviewed-activity-card-heading">
+                            <span className="chip chip-purple">{activity.tipo === 'evaluacion' ? 'Evaluación' : 'Tarea'}</span>
+                            <span className="chip chip-success">Revisada</span>
+                          </div>
+                          <h4>{activity.titulo}</h4>
+                          <p>{gradedDeliveries.length} de {allDeliveries.length} entregas calificadas</p>
+                          {activity.fecha_limite && <time dateTime={activity.fecha_limite}>Fecha límite: {formatDate(activity.fecha_limite)}</time>}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
 
       {!loading && !pageError && visibleCourses.length > 0 && (

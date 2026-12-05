@@ -762,6 +762,7 @@ export default function MisCursos() {
                   <button
                     className="btn btn-primary"
                     style={{ width: '100%' }}
+                    aria-label={`${course.titulo}: ${user?.rol === 'docente' ? 'Gestionar contenidos' : user?.rol === 'estudiante' ? 'Ver curso' : 'Abrir curso'}`}
                     onClick={() => {
                       if (user?.rol === 'docente') navigate(`/docente/contenidos?cursoId=${encodeURIComponent(course.id)}`);
                       else setViewingCourseId(course.id);
