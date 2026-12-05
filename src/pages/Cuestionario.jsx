@@ -1,7 +1,7 @@
 /* oxlint-disable react/set-state-in-effect */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Clock, Send } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Send } from 'lucide-react';
 import { AppLayout, announce } from '../components/AppLayout';
 import { ProgressRing } from '../components/ProgressRing';
 import { useRetainedState } from '../context/PageDraftContext';
@@ -39,6 +39,9 @@ export default function Cuestionario() {
   const [submitting, setSubmitting] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(null);
   const submitLockRef = useRef(false);
+  const questionHeadingRef = useRef(null);
+  const previousStepRef = useRef(step);
+  const optionRefs = useRef([]);
 
   const question = questions[step];
   const percentage = result?.puntaje_pct ?? 0;
@@ -49,6 +52,11 @@ export default function Cuestionario() {
   useEffect(() => {
     if (step >= questions.length && questions.length) setStep(questions.length - 1);
   }, [questions.length, step, setStep]);
+
+  useEffect(() => {
+    if (previousStepRef.current !== step) questionHeadingRef.current?.focus();
+    previousStepRef.current = step;
+  }, [step]);
 
   useEffect(() => {
     if (!quiz || submitted || !hasTimeLimit || deadline) return;
@@ -110,6 +118,35 @@ export default function Cuestionario() {
     void submitAttempt();
   };
 
+  const handlePrevious = () => {
+    if (step > 0) setStep(step - 1);
+  };
+
+  const handleOptionKeyDown = (event, optionIndex) => {
+    if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return;
+    const options = question?.opciones || [];
+    if (options.length < 2 || timeExpired || submitting) return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex = (optionIndex + direction + options.length) % options.length;
+    selectAnswer(options[nextIndex]);
+    optionRefs.current[nextIndex]?.focus();
+  };
+
+  const handleQuestionKeyDown = event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.target.closest('[role="radiogroup"]')) return;
+    if (!event.target.closest('[data-question-navigation]') && event.target !== questionHeadingRef.current) return;
+    if (timeExpired || submitting) return;
+
+    if (event.key === 'ArrowLeft' && step > 0) {
+      event.preventDefault();
+      handlePrevious();
+    } else if (event.key === 'ArrowRight' && step < questions.length - 1 && answers[question?.id]) {
+      event.preventDefault();
+      handleNext();
+    }
+  };
+
   return (
     <AppLayout>
       {loading && <div className="card" role="status" aria-live="polite">Cargando cuestionario…</div>}
@@ -134,7 +171,7 @@ export default function Cuestionario() {
         </div>
       )}
       {!loading && !submitted && question && (
-        <div style={{ maxWidth: 700, margin: '0 auto' }}>
+        <div onKeyDown={handleQuestionKeyDown} style={{ maxWidth: 700, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, gap: 12, flexWrap: 'wrap' }}>
             <div>
               <h1 id="page-heading" tabIndex={-1} style={{ fontSize: '1.25rem', fontWeight: 800 }}>{quiz.titulo}</h1>
@@ -154,9 +191,24 @@ export default function Cuestionario() {
           {submitError && <div className="alert alert-error" role="alert">{submitError}</div>}
 
           <div className="card" style={{ marginBottom: 16 }}>
-            <h2 style={{ fontSize: '1.0625rem', marginBottom: 20 }}>{question.enunciado}</h2>
-            <div role="radiogroup" aria-label="Opciones de respuesta" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {(question.opciones || []).map(option => {
+            <h2
+              ref={questionHeadingRef}
+              id={`question-prompt-${question.id}`}
+              tabIndex={-1}
+              style={{ fontSize: '1.0625rem', marginBottom: 20 }}
+            >
+              {question.enunciado}
+            </h2>
+            <p id="quiz-keyboard-instructions" className="sr-only">
+              Dentro de las opciones, usa las flechas para cambiar la respuesta. Desde los controles de navegación, usa flecha izquierda para volver y flecha derecha para avanzar.
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby={`question-prompt-${question.id}`}
+              aria-describedby="quiz-keyboard-instructions"
+              style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+            >
+              {(question.opciones || []).map((option, optionIndex) => {
                 const selected = answers[question.id] === option.letra;
                 return (
                   <button
@@ -164,8 +216,11 @@ export default function Cuestionario() {
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={selected || (!answers[question.id] && optionIndex === 0) ? 0 : -1}
                     disabled={timeExpired || submitting}
                     onClick={() => selectAnswer(option)}
+                    onKeyDown={event => handleOptionKeyDown(event, optionIndex)}
+                    ref={element => { optionRefs.current[optionIndex] = element; }}
                     className={selected ? 'btn btn-primary' : 'btn btn-secondary'}
                     style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                   >
@@ -176,13 +231,18 @@ export default function Cuestionario() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div data-question-navigation style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+            {step > 0 && (
+              <button type="button" className="btn btn-secondary" onClick={handlePrevious} aria-label={`Volver a la pregunta ${step}`}>
+                <ChevronLeft size={16} aria-hidden="true" /> Anterior
+              </button>
+            )}
             {timeExpired && submitError && !submitting ? (
-              <button className="btn btn-primary" onClick={() => void submitAttempt()}>
+              <button type="button" className="btn btn-primary" onClick={() => void submitAttempt()}>
                 <Send size={16} aria-hidden="true" /> Reintentar envío
               </button>
             ) : (
-              <button className="btn btn-primary" onClick={handleNext} disabled={!answers[question.id] || submitting || timeExpired}>
+              <button type="button" className="btn btn-primary" onClick={handleNext} disabled={!answers[question.id] || submitting || timeExpired}>
                 {submitting ? 'Enviando…' : step < questions.length - 1 ? 'Guardar y continuar' : 'Enviar cuestionario'}
                 {step < questions.length - 1 ? <ChevronRight size={16} aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
               </button>

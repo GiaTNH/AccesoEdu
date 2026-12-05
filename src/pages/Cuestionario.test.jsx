@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -87,6 +87,71 @@ describe('student quiz submission', () => {
 
     expect(await screen.findByRole('heading', { name: 'Evaluación inicial' })).toBeInTheDocument();
     expect(mocks.listQuizzes).toHaveBeenCalledWith('course-1', 'quiz-2');
+  });
+
+  it('announces the question as the answer group label and supports arrow-key option selection', async () => {
+    render(
+      <MemoryRouter initialEntries={['/cuestionario/course-keys/quiz-keys']}>
+        <PageDraftProvider>
+          <Routes>
+            <Route path="/cuestionario/:cursoId/:quizId" element={<Cuestionario />} />
+          </Routes>
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    const answerGroup = await screen.findByRole('radiogroup', { name: '¿Cuál es la respuesta?' });
+    const options = within(answerGroup).getAllByRole('radio');
+
+    fireEvent.keyDown(options[0], { key: 'ArrowDown' });
+
+    expect(options[1]).toHaveAttribute('aria-checked', 'true');
+    expect(options[1]).toHaveFocus();
+  });
+
+  it('moves backward and forward between questions with left and right arrow keys', async () => {
+    mocks.listQuizzes.mockResolvedValueOnce({
+      ok: true,
+      data: [{
+        id: 'quiz-navigation',
+        titulo: 'Evaluación de navegación',
+        preguntas: [
+          {
+            id: 'question-first',
+            enunciado: 'Primera pregunta',
+            orden: 1,
+            opciones: [{ id: 'option-first', letra: 'A', texto: 'Respuesta' }],
+          },
+          {
+            id: 'question-second',
+            enunciado: 'Segunda pregunta',
+            orden: 2,
+            opciones: [{ id: 'option-second', letra: 'A', texto: 'Respuesta' }],
+          },
+        ],
+      }],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/cuestionario/course-keys/quiz-navigation']}>
+        <PageDraftProvider>
+          <Routes>
+            <Route path="/cuestionario/:cursoId/:quizId" element={<Cuestionario />} />
+          </Routes>
+        </PageDraftProvider>
+      </MemoryRouter>,
+    );
+
+    const firstQuestion = await screen.findByRole('heading', { name: 'Primera pregunta' });
+    fireEvent.click(screen.getByRole('radio', { name: /Respuesta/ }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Guardar y continuar' }), { key: 'ArrowRight' });
+
+    const secondQuestion = await screen.findByRole('heading', { name: 'Segunda pregunta' });
+    expect(secondQuestion).toHaveFocus();
+    fireEvent.keyDown(secondQuestion, { key: 'ArrowLeft' });
+
+    expect(await screen.findByRole('heading', { name: 'Primera pregunta' })).toHaveFocus();
+    expect(firstQuestion).toBeInTheDocument();
   });
 
   it('counts down, has no pause control, and submits automatically when time expires', async () => {
