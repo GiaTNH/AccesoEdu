@@ -56,7 +56,6 @@ function StatCard({ icon: Icon, label, value, to, index, reduceMotion, tone = 'd
       <span className="stat-icon dashboard-stat-icon" aria-hidden="true"><Icon size={22} /></span>
       <span className="dashboard-stat-copy">
         <motion.span className="dashboard-stat-value" aria-hidden="true">{display}</motion.span>
-        <span className="sr-only">{value}</span>
         <span className="dashboard-stat-label">{label}</span>
       </span>
       <ArrowRight className="dashboard-stat-arrow" size={16} aria-hidden="true" />

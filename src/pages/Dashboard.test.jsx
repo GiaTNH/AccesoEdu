@@ -77,7 +77,9 @@ describe('role dashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Tus cursos' })).toBeInTheDocument();
     expect(screen.getByText('Práctica de álgebra')).toBeInTheDocument();
     expect(screen.getByText('Matemática')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Cursos inscritos: 1' })).toHaveAttribute('href', '/cursos');
+    const enrolledCoursesStat = screen.getByRole('link', { name: 'Cursos inscritos: 1' });
+    expect(enrolledCoursesStat).toHaveAttribute('href', '/cursos');
+    expect(enrolledCoursesStat.querySelector('.sr-only')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Matemática: Ver curso' })).toBeInTheDocument();
   });
 
