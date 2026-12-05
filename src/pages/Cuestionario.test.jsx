@@ -144,11 +144,11 @@ describe('student quiz submission', () => {
 
     const firstQuestion = await screen.findByRole('heading', { name: 'Primera pregunta' });
     fireEvent.click(screen.getByRole('radio', { name: /Respuesta/ }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Guardar y continuar' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('radio', { name: /Respuesta/ }), { key: 'ArrowRight' });
 
     const secondQuestion = await screen.findByRole('heading', { name: 'Segunda pregunta' });
     expect(secondQuestion).toHaveFocus();
-    fireEvent.keyDown(secondQuestion, { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByRole('radio', { name: /Respuesta/ }), { key: 'ArrowLeft' });
 
     expect(await screen.findByRole('heading', { name: 'Primera pregunta' })).toHaveFocus();
     expect(firstQuestion).toBeInTheDocument();

@@ -123,28 +123,23 @@ export default function Cuestionario() {
   };
 
   const handleOptionKeyDown = (event, optionIndex) => {
-    if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return;
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
     const options = question?.opciones || [];
     if (options.length < 2 || timeExpired || submitting) return;
     event.preventDefault();
-    const direction = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
+    const direction = event.key === 'ArrowDown' ? 1 : -1;
     const nextIndex = (optionIndex + direction + options.length) % options.length;
     selectAnswer(options[nextIndex]);
     optionRefs.current[nextIndex]?.focus();
   };
 
   const handleQuestionKeyDown = event => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.target.closest('[role="radiogroup"]')) return;
-    if (!event.target.closest('[data-question-navigation]') && event.target !== questionHeadingRef.current) return;
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     if (timeExpired || submitting) return;
 
-    if (event.key === 'ArrowLeft' && step > 0) {
-      event.preventDefault();
-      handlePrevious();
-    } else if (event.key === 'ArrowRight' && step < questions.length - 1 && answers[question?.id]) {
-      event.preventDefault();
-      handleNext();
-    }
+    event.preventDefault();
+    if (event.key === 'ArrowLeft' && step > 0) handlePrevious();
+    if (event.key === 'ArrowRight' && step < questions.length - 1) setStep(step + 1);
   };
 
   return (
@@ -190,17 +185,14 @@ export default function Cuestionario() {
 
           {submitError && <div className="alert alert-error" role="alert">{submitError}</div>}
 
-          <div className="card" style={{ marginBottom: 16 }}>
-            <h2
-              ref={questionHeadingRef}
-              id={`question-prompt-${question.id}`}
-              tabIndex={-1}
-              style={{ fontSize: '1.0625rem', marginBottom: 20 }}
-            >
-              {question.enunciado}
-            </h2>
+          <fieldset className="card questionnaire-question" style={{ marginBottom: 16 }}>
+            <legend id={`question-prompt-${question.id}`} className="questionnaire-question-legend">
+              <span ref={questionHeadingRef} role="heading" aria-level={2} tabIndex={-1}>
+                {question.enunciado}
+              </span>
+            </legend>
             <p id="quiz-keyboard-instructions" className="sr-only">
-              Dentro de las opciones, usa las flechas para cambiar la respuesta. Desde los controles de navegación, usa flecha izquierda para volver y flecha derecha para avanzar.
+              Usa las flechas arriba y abajo para elegir una respuesta, y las flechas izquierda y derecha para retroceder o avanzar entre preguntas.
             </p>
             <div
               role="radiogroup"
@@ -229,7 +221,7 @@ export default function Cuestionario() {
                 );
               })}
             </div>
-          </div>
+          </fieldset>
 
           <div data-question-navigation style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
             {step > 0 && (

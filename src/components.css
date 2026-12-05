@@ -800,6 +800,15 @@
 .student-quiz-card-content p { margin: 0 0 4px; color: var(--text-sec); font-size: .83rem; }
 .student-quiz-card-content > span { color: var(--purple); font-size: .78rem; font-weight: 700; }
 .student-quiz-card .btn { grid-column: 2; justify-self: start; }
+.questionnaire-question { min-width: 0; }
+.questionnaire-question-legend {
+  max-width: 100%;
+  padding-inline: 8px;
+  color: var(--text);
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+.questionnaire-question-legend [role="heading"] { display: block; }
 .activity-submission-status {
   display: flex;
   align-items: flex-start;
