@@ -11,6 +11,7 @@ const activity = read('database/migrations/0005_sp_functions_rest.sql');
 const workflows = read('database/migrations/20261203_academic_workflows.sql');
 const registration = read('supabase/functions/registrar-institucion/index.ts');
 const userProvisioning = read('supabase/functions/crear-usuario/index.ts');
+const adminPage = read('src/pages/Admin.jsx');
 
 describe('Supabase migration contract', () => {
   it('enables RLS and defines policies for every tenant-owned table', () => {
@@ -83,13 +84,17 @@ describe('Supabase migration contract', () => {
     expect(activity).toMatch(/i\.curso_id=a\.curso_id AND i\.estudiante_id=auth\.uid\(\)/i);
   });
 
-  it('applies allowlisted accessibility profiles before first sign-in', () => {
+  it('applies initial profiles and preserves untouched preferences when admins edit students', () => {
     expect(initialAccessibilityProfiles).toMatch(/perfil_accesibilidad IN \('standard','external-reader','accesoedu-voice'\)/i);
     expect(initialAccessibilityProfiles).toMatch(/v_pending\.perfil_accesibilidad = 'external-reader'/i);
     expect(initialAccessibilityProfiles).toMatch(/v_pending\.perfil_accesibilidad = 'accesoedu-voice'/i);
     expect(userProvisioning).toMatch(/perfil_accesibilidad: rol === 'estudiante' \? accessibilityProfile : 'standard'/);
-    expect(userProvisioning).toMatch(/body\.action === 'apply-accessibility-profile'/);
-    expect(userProvisioning).toMatch(/account\.user\.last_sign_in_at/);
+    expect(userProvisioning).toMatch(/body\.action === 'get-accessibility-preferences'/);
+    expect(userProvisioning).toMatch(/body\.action === 'update-accessibility-preferences'/);
+    expect(userProvisioning).toMatch(/\.update\(\{ \.\.\.updates, actualizado_en:/);
+    expect(userProvisioning).toMatch(/target\.rol !== 'estudiante'/);
     expect(userProvisioning).toMatch(/last_sign_in_at: authAccounts\.get\(profile\.id\)/);
+    expect(adminPage).toMatch(/Los demás ajustes personalizados del estudiante se conservan/);
+    expect(adminPage).toMatch(/Editar accesibilidad de \$\{account\.nombre\}/);
   });
 });

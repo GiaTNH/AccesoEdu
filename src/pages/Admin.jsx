@@ -19,6 +19,22 @@ const ROLES = {
   docente: { icon: GraduationCap, label: 'Docente', color: 'var(--teal)', bg: '#E0F4F4' },
   estudiante: { icon: BookOpen, label: 'Estudiante', color: 'var(--warn)', bg: 'var(--warn-bg)' },
 };
+const ACCESSIBILITY_TOGGLES = [
+  { field: 'subtitles', label: 'Subtítulos predeterminados' },
+  { field: 'reduceMotion', label: 'Reducir animaciones' },
+  { field: 'voiceGuide', label: 'Guía por voz de AccesoEdu' },
+  { field: 'cursorLarge', label: 'Cursor grande' },
+  { field: 'highlightLinks', label: 'Resaltar enlaces' },
+  { field: 'readingRuler', label: 'Regla de lectura' },
+  { field: 'distractionFree', label: 'Modo sin distracciones' },
+];
+const CONTRAST_OPTIONS = [
+  ['normal', 'Normal'],
+  ['alto', 'Alto'],
+  ['oscuro', 'Oscuro'],
+  ['alto-amarillo', 'Alto contraste amarillo'],
+  ['daltonismo', 'Distinción de colores'],
+];
 
 async function getFunctionErrorMessage(error, fallback) {
   const response = error?.context;
@@ -138,7 +154,9 @@ export default function Admin() {
   const [showAdd, setShowAdd] = useRetainedState(`admin:${user.id}:showAdd`, false);
   const [editingUser, setEditingUser] = useRetainedState(`admin:${user.id}:editingUser`, null);
   const [accessibilityTarget, setAccessibilityTarget] = useState(null);
-  const [accessibilityProfile, setAccessibilityProfile] = useState('standard');
+  const [accessibilityLoading, setAccessibilityLoading] = useState(false);
+  const [accessibilityForm, setAccessibilityForm] = useState(null);
+  const [accessibilityOriginal, setAccessibilityOriginal] = useState(null);
   const [temporaryPassword, setTemporaryPassword] = useState('');
   const [confirmTemporaryPassword, setConfirmTemporaryPassword] = useState('');
   const [form, setForm] = useRetainedState(`admin:${user.id}:form`, {
@@ -184,6 +202,10 @@ export default function Admin() {
   const maxUsers = institution?.max_usuarios || PLAN_LIMITS[institution?.plan] || 0;
   const usagePercent = maxUsers ? Math.min(100, Math.round((activeUsers / maxUsers) * 100)) : 0;
   const filteredUsers = users.filter(account => filterRole === 'todos' || account.rol === filterRole);
+  const accessibilityChanges = accessibilityForm && accessibilityOriginal
+    ? Object.fromEntries(Object.entries(accessibilityForm)
+      .filter(([field, value]) => value !== accessibilityOriginal[field]))
+    : {};
 
   const resetForm = () => {
     setForm({ nombre: '', email: '', rol: 'estudiante', mode: 'invite', accessibilityProfile: 'standard' });
@@ -273,28 +295,50 @@ export default function Admin() {
     await handleUpdate(target, { activo: !target.activo });
   };
 
-  const handleSaveAccessibilityProfile = async event => {
+  const openAccessibilityEditor = async target => {
+    setAccessibilityTarget(target);
+    setAccessibilityForm(null);
+    setAccessibilityOriginal(null);
+    setAccessibilityLoading(true);
+    setActionError('');
+
+    const { data, error } = await supabase.functions.invoke('crear-usuario', {
+      body: { action: 'get-accessibility-preferences', userId: target.id },
+    });
+    setAccessibilityLoading(false);
+    if (error || !data?.preferences) {
+      setActionError(data?.error || (error
+        ? await getFunctionErrorMessage(error, 'No se pudieron cargar las preferencias de accesibilidad.')
+        : 'No se pudieron cargar las preferencias de accesibilidad.'));
+      return;
+    }
+
+    setAccessibilityForm(data.preferences);
+    setAccessibilityOriginal(data.preferences);
+  };
+
+  const handleSaveAccessibilityPreferences = async event => {
     event.preventDefault();
-    if (!accessibilityTarget) return;
+    if (!accessibilityTarget || Object.keys(accessibilityChanges).length === 0) return;
     setBusy(true);
     setActionError('');
     setStatusMessage('');
     const { data, error } = await supabase.functions.invoke('crear-usuario', {
       body: {
-        action: 'apply-accessibility-profile',
+        action: 'update-accessibility-preferences',
         userId: accessibilityTarget.id,
-        profile: accessibilityProfile,
+        preferences: accessibilityChanges,
       },
     });
     setBusy(false);
     if (error || !data?.ok) {
       setActionError(data?.error || (error
-        ? await getFunctionErrorMessage(error, 'No se pudo guardar el perfil inicial de accesibilidad.')
-        : 'No se pudo guardar el perfil inicial de accesibilidad.'));
+        ? await getFunctionErrorMessage(error, 'No se pudieron guardar las preferencias de accesibilidad.')
+        : 'No se pudieron guardar las preferencias de accesibilidad.'));
       return;
     }
 
-    const message = `Preferencias iniciales guardadas para ${accessibilityTarget.nombre}.`;
+    const message = `Preferencias de accesibilidad actualizadas para ${accessibilityTarget.nombre}.`;
     setStatusMessage(message);
     announce(message);
     addNotif(message);
@@ -470,17 +514,13 @@ export default function Admin() {
                           >
                             <Edit2 size={13} aria-hidden="true" /> Rol
                           </button>
-                          {account.rol === 'estudiante' && account.activo && !account.last_sign_in_at && (
+                          {account.rol === 'estudiante' && (
                             <button
                               className="btn btn-secondary"
                               style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-                              disabled={busy || isSelf}
-                              onClick={() => {
-                                setActionError('');
-                                setAccessibilityProfile('standard');
-                                setAccessibilityTarget(account);
-                              }}
-                              aria-label={`Preparar accesibilidad para ${account.nombre}`}
+                              disabled={busy || accessibilityLoading || isSelf}
+                              onClick={() => openAccessibilityEditor(account)}
+                              aria-label={`Editar accesibilidad de ${account.nombre}`}
                             >
                               <Accessibility size={13} aria-hidden="true" /> Accesibilidad
                             </button>
@@ -579,33 +619,68 @@ export default function Admin() {
       <AnimatePresence>
         {accessibilityTarget && (
           <Modal
-            title={`Preferencias iniciales: ${accessibilityTarget.nombre}`}
+            title={`Accesibilidad: ${accessibilityTarget.nombre}`}
             onClose={() => setAccessibilityTarget(null)}
           >
-            <form onSubmit={handleSaveAccessibilityProfile}>
+            <form onSubmit={handleSaveAccessibilityPreferences}>
               <p className="form-hint" style={{ marginBottom: 14 }}>
-                Solo se puede preparar antes del primer ingreso. El estudiante podrá cambiar estas preferencias después. Esto no activa el lector del dispositivo.
+                Cambia los ajustes necesarios. Los demás ajustes personalizados del estudiante se conservan.
               </p>
-              <div className="form-group">
-                <label htmlFor="existing-student-accessibility-profile" className="form-label">Perfil inicial</label>
-                <select
-                  id="existing-student-accessibility-profile"
-                  className="form-input"
-                  value={accessibilityProfile}
-                  onChange={event => setAccessibilityProfile(event.target.value)}
-                >
-                  {INITIAL_ACCESSIBILITY_PROFILES.map(profile => (
-                    <option key={profile.value} value={profile.value}>{profile.label}</option>
-                  ))}
-                </select>
-                <span className="form-hint">
-                  {INITIAL_ACCESSIBILITY_PROFILES.find(profile => profile.value === accessibilityProfile)?.description}
-                </span>
-              </div>
+              {accessibilityLoading && <p role="status">Cargando preferencias actuales…</p>}
+              {accessibilityForm && (
+                <>
+                  <p className="form-hint" style={{ marginBottom: 14 }}>
+                    Los cambios se guardan en la cuenta y se aplican cuando el estudiante recargue o vuelva a ingresar.
+                  </p>
+                  <div className="form-group">
+                    <label htmlFor="admin-student-font-size" className="form-label">Tamaño de letra</label>
+                    <select
+                      id="admin-student-font-size"
+                      className="form-input"
+                      value={accessibilityForm.fontSize}
+                      onChange={event => setAccessibilityForm(current => ({ ...current, fontSize: Number(event.target.value) }))}
+                    >
+                      {[100, 125, 150, 175, 200].map(size => <option key={size} value={size}>{size}%</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="admin-student-contrast" className="form-label">Contraste</label>
+                    <select
+                      id="admin-student-contrast"
+                      className="form-input"
+                      value={accessibilityForm.contrast}
+                      onChange={event => setAccessibilityForm(current => ({ ...current, contrast: event.target.value }))}
+                    >
+                      {CONTRAST_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
+                    {ACCESSIBILITY_TOGGLES.map(({ field, label }) => (
+                      <label key={field} htmlFor={`admin-student-${field}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <input
+                          id={`admin-student-${field}`}
+                          type="checkbox"
+                          checked={accessibilityForm[field]}
+                          onChange={event => setAccessibilityForm(current => ({ ...current, [field]: event.target.checked }))}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="form-hint" style={{ marginBottom: 14 }}>
+                    La guía de voz de AccesoEdu no activa ni reemplaza NVDA, JAWS, VoiceOver o TalkBack.
+                  </p>
+                </>
+              )}
               {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
               <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setAccessibilityTarget(null)}>Cancelar</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  disabled={busy || accessibilityLoading || !accessibilityForm || Object.keys(accessibilityChanges).length === 0}
+                >
                   <Save size={15} aria-hidden="true" /> {busy ? 'Guardando…' : 'Guardar preferencias'}
                 </button>
               </div>
