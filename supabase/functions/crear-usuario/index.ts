@@ -63,6 +63,17 @@ const accessibilityPreferenceColumns = {
   readingRuler: 'regla_lectura',
   distractionFree: 'lectura_sin_distracciones',
 };
+const defaultEditableAccessibilityPreferences = {
+  fontSize: 100,
+  contrast: 'normal',
+  subtitles: true,
+  reduceMotion: false,
+  voiceGuide: false,
+  cursorLarge: false,
+  highlightLinks: false,
+  readingRuler: false,
+  distractionFree: false,
+};
 const accessibilityBooleanFields = new Set([
   'subtitles',
   'reduceMotion',
@@ -181,17 +192,26 @@ Deno.serve(async (request) => {
       }
 
       if (body.action === 'get-accessibility-preferences') {
-        const columns = Object.values(accessibilityPreferenceColumns).join(', ');
         const { data: storedPreferences, error: preferencesError } = await admin
           .from('preferencias_accesibilidad')
-          .select(columns)
+          .select('*')
           .eq('usuario_id', target.id)
           .maybeSingle();
-        if (preferencesError) return jsonResponse({ error: 'No se pudieron cargar las preferencias de accesibilidad.' }, 500);
+        if (preferencesError) {
+          console.error('Error al cargar preferencias de accesibilidad del estudiante.', {
+            code: preferencesError.code,
+            message: preferencesError.message,
+            details: preferencesError.details,
+          });
+          return jsonResponse({ error: 'No se pudieron cargar las preferencias de accesibilidad.' }, 500);
+        }
         if (!storedPreferences) return jsonResponse({ error: 'El estudiante aún no tiene preferencias guardadas.' }, 404);
 
         const preferences = Object.fromEntries(
-          Object.entries(accessibilityPreferenceColumns).map(([field, column]) => [field, storedPreferences[column]]),
+          Object.entries(accessibilityPreferenceColumns).map(([field, column]) => [
+            field,
+            storedPreferences[column] ?? defaultEditableAccessibilityPreferences[field as keyof typeof defaultEditableAccessibilityPreferences],
+          ]),
         );
         return jsonResponse({ preferences });
       }

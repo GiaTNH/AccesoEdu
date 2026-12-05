@@ -64,7 +64,7 @@ function Avatar({ nombre, size = 36 }) {
   );
 }
 
-function Modal({ title, onClose, children }) {
+function Modal({ title, onClose, children, icon: Icon, eyebrow = 'GESTIÓN DE USUARIOS', variant = 'default' }) {
   const firstRef = useRef(null);
   const dialogRef = useRef(null);
   const returnFocusRef = useRef(null);
@@ -114,26 +114,31 @@ function Modal({ title, onClose, children }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 300, padding: 16 }}
+      className="admin-modal-backdrop"
       onClick={event => event.target === event.currentTarget && onClose()}
       onKeyDown={handleKeyDown}
     >
       <motion.div
         ref={dialogRef}
-        className="card"
-        style={{ width: '100%', maxWidth: 460 }}
+        className={`admin-modal-shell${variant === 'wide' ? ' admin-modal-shell--wide' : ''}`}
         initial={{ scale: 0.94, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.94, y: 20 }}
         transition={{ type: 'spring', stiffness: 340, damping: 28 }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <h2 id="modal-title" style={{ fontWeight: 800, fontSize: '1.25rem' }}>{title}</h2>
-          <button className="btn btn-icon" onClick={onClose} aria-label="Cerrar ventana" ref={firstRef}>
+        <div className="admin-modal-header">
+          <div className="admin-modal-heading">
+            {Icon && <span className="admin-modal-heading-icon"><Icon size={22} aria-hidden="true" /></span>}
+            <div>
+              <p className="admin-modal-eyebrow">{eyebrow}</p>
+              <h2 id="modal-title">{title}</h2>
+            </div>
+          </div>
+          <button className="admin-modal-close" onClick={onClose} aria-label="Cerrar ventana" ref={firstRef}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
-        {children}
+        <div className="admin-modal-content">{children}</div>
       </motion.div>
     </motion.div>
   );
@@ -547,67 +552,89 @@ export default function Admin() {
 
       <AnimatePresence>
         {showAdd && (
-          <Modal title="Invitar o crear usuario" onClose={() => setShowAdd(false)}>
-            <form onSubmit={handleCreate} noValidate>
-              <div className="form-group">
-                <label htmlFor="user-name" className="form-label">Nombre completo</label>
-                <input id="user-name" className="form-input" value={form.nombre} onChange={event => setForm(current => ({ ...current, nombre: event.target.value }))} autoComplete="name" required />
-              </div>
-              <div className="form-group">
-                <label htmlFor="user-email" className="form-label">Correo electrónico</label>
-                <input id="user-email" type="email" className="form-input" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} autoComplete="email" required />
-              </div>
-              <div className="form-group">
-                <label htmlFor="user-role" className="form-label">Rol</label>
-                <select id="user-role" className="form-input" value={form.rol} onChange={event => setForm(current => ({ ...current, rol: event.target.value }))}>
-                  {Object.entries(ROLES).map(([role, config]) => <option key={role} value={role}>{config.label}</option>)}
-                </select>
-              </div>
-              {form.rol === 'estudiante' && (
-                <div className="form-group">
-                  <label htmlFor="student-accessibility-profile" className="form-label">Preferencias iniciales de accesibilidad</label>
-                  <select
-                    id="student-accessibility-profile"
-                    className="form-input"
-                    value={form.accessibilityProfile || 'standard'}
-                    onChange={event => setForm(current => ({ ...current, accessibilityProfile: event.target.value }))}
-                  >
-                    {INITIAL_ACCESSIBILITY_PROFILES.map(profile => (
-                      <option key={profile.value} value={profile.value}>{profile.label}</option>
-                    ))}
-                  </select>
-                  <span className="form-hint">Se aplican antes del primer ingreso. El alumno podrá cambiarlas luego; no se guarda ningún diagnóstico.</span>
-                  <span className="form-hint">
-                    {INITIAL_ACCESSIBILITY_PROFILES.find(profile => profile.value === (form.accessibilityProfile || 'standard'))?.description}
-                  </span>
+          <Modal
+            title="Invitar o crear usuario"
+            eyebrow="NUEVO ACCESO INSTITUCIONAL"
+            icon={UserPlus}
+            variant="wide"
+            onClose={() => setShowAdd(false)}
+          >
+            <form className="admin-modal-layout" onSubmit={handleCreate} noValidate>
+              <aside className="admin-modal-aside admin-modal-aside--create">
+                <span className="admin-modal-aside-icon"><Users size={24} aria-hidden="true" /></span>
+                <p className="admin-modal-aside-kicker">GESTIÓN DE CUENTAS</p>
+                <h3>Un nuevo espacio para aprender</h3>
+                <p>Configura el acceso de forma segura y deja listas las preferencias que necesita cada estudiante.</p>
+                <div className="admin-modal-aside-note">
+                  <Shield size={17} aria-hidden="true" />
+                  <span>Las invitaciones se envían desde la plataforma. Nunca compartas contraseñas por este formulario.</span>
                 </div>
-              )}
-              <div className="form-group">
-                <label htmlFor="user-mode" className="form-label">Método de acceso</label>
-                <select id="user-mode" className="form-input" value={form.mode} onChange={event => setForm(current => ({ ...current, mode: event.target.value }))}>
-                  <option value="invite">Enviar invitación por correo</option>
-                  <option value="temporary">Crear con contraseña temporal</option>
-                </select>
+              </aside>
+
+              <div className="admin-modal-fields">
+                <div className="admin-modal-form-grid">
+                  <div className="form-group">
+                    <label htmlFor="user-name" className="form-label">Nombre completo</label>
+                    <input id="user-name" className="form-input" value={form.nombre} onChange={event => setForm(current => ({ ...current, nombre: event.target.value }))} autoComplete="name" required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="user-email" className="form-label">Correo electrónico</label>
+                    <input id="user-email" type="email" className="form-input" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} autoComplete="email" required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="user-role" className="form-label">Rol</label>
+                    <select id="user-role" className="form-input" value={form.rol} onChange={event => setForm(current => ({ ...current, rol: event.target.value }))}>
+                      {Object.entries(ROLES).map(([role, config]) => <option key={role} value={role}>{config.label}</option>)}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="user-mode" className="form-label">Método de acceso</label>
+                    <select id="user-mode" className="form-input" value={form.mode} onChange={event => setForm(current => ({ ...current, mode: event.target.value }))}>
+                      <option value="invite">Enviar invitación por correo</option>
+                      <option value="temporary">Crear con contraseña temporal</option>
+                    </select>
+                  </div>
+                  {form.rol === 'estudiante' && (
+                    <div className="form-group admin-modal-form-full">
+                      <label htmlFor="student-accessibility-profile" className="form-label">Preferencias iniciales de accesibilidad</label>
+                      <select
+                        id="student-accessibility-profile"
+                        className="form-input"
+                        value={form.accessibilityProfile || 'standard'}
+                        onChange={event => setForm(current => ({ ...current, accessibilityProfile: event.target.value }))}
+                      >
+                        {INITIAL_ACCESSIBILITY_PROFILES.map(profile => (
+                          <option key={profile.value} value={profile.value}>{profile.label}</option>
+                        ))}
+                      </select>
+                      <span className="form-hint">Se aplican antes del primer ingreso; el estudiante podrá cambiarlas luego. No guardamos diagnósticos.</span>
+                      <span className="admin-modal-profile-description">
+                        {INITIAL_ACCESSIBILITY_PROFILES.find(profile => profile.value === (form.accessibilityProfile || 'standard'))?.description}
+                      </span>
+                    </div>
+                  )}
+                  {form.mode === 'temporary' && (
+                    <>
+                      <p className="form-hint admin-modal-form-full">
+                        Usa al menos 12 caracteres y comparte la contraseña por un canal seguro. El estudiante deberá cambiarla al ingresar.
+                      </p>
+                      <div className="form-group">
+                        <label htmlFor="temporary-password" className="form-label">Contraseña temporal</label>
+                        <input id="temporary-password" type="password" autoComplete="new-password" className="form-input" value={temporaryPassword} onChange={event => setTemporaryPassword(event.target.value)} required />
+                      </div>
+                      <div className="form-group">
+                        <label htmlFor="confirm-temporary-password" className="form-label">Confirmar contraseña</label>
+                        <input id="confirm-temporary-password" type="password" autoComplete="new-password" className="form-input" value={confirmTemporaryPassword} onChange={event => setConfirmTemporaryPassword(event.target.value)} required />
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-              {form.mode === 'temporary' && (
-                <>
-                  <p className="form-hint" style={{ marginBottom: 10 }}>
-                    Usa al menos 12 caracteres. Comparte esta contraseña por un canal seguro; la persona deberá cambiarla al ingresar.
-                  </p>
-                  <div className="form-group">
-                    <label htmlFor="temporary-password" className="form-label">Contraseña temporal</label>
-                    <input id="temporary-password" type="password" autoComplete="new-password" className="form-input" value={temporaryPassword} onChange={event => setTemporaryPassword(event.target.value)} required />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="confirm-temporary-password" className="form-label">Confirmar contraseña temporal</label>
-                    <input id="confirm-temporary-password" type="password" autoComplete="new-password" className="form-input" value={confirmTemporaryPassword} onChange={event => setConfirmTemporaryPassword(event.target.value)} required />
-                  </div>
-                </>
-              )}
-              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
-              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowAdd(false)}>Cancelar</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
+
+              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error admin-modal-feedback">{actionError}</p>}
+              <div className="admin-modal-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowAdd(false)}>Cancelar</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>
                   <UserPlus size={15} aria-hidden="true" /> {busy ? 'Procesando…' : form.mode === 'invite' ? 'Enviar invitación' : 'Crear usuario'}
                 </button>
               </div>
@@ -619,66 +646,81 @@ export default function Admin() {
       <AnimatePresence>
         {accessibilityTarget && (
           <Modal
-            title={`Accesibilidad: ${accessibilityTarget.nombre}`}
+            title="Editar accesibilidad"
+            eyebrow="PERFIL DEL ESTUDIANTE"
+            icon={Accessibility}
+            variant="wide"
             onClose={() => setAccessibilityTarget(null)}
           >
-            <form onSubmit={handleSaveAccessibilityPreferences}>
-              <p className="form-hint" style={{ marginBottom: 14 }}>
-                Cambia los ajustes necesarios. Los demás ajustes personalizados del estudiante se conservan.
-              </p>
-              {accessibilityLoading && <p role="status">Cargando preferencias actuales…</p>}
-              {accessibilityForm && (
-                <>
-                  <p className="form-hint" style={{ marginBottom: 14 }}>
-                    Los cambios se guardan en la cuenta y se aplican cuando el estudiante recargue o vuelva a ingresar.
-                  </p>
-                  <div className="form-group">
-                    <label htmlFor="admin-student-font-size" className="form-label">Tamaño de letra</label>
-                    <select
-                      id="admin-student-font-size"
-                      className="form-input"
-                      value={accessibilityForm.fontSize}
-                      onChange={event => setAccessibilityForm(current => ({ ...current, fontSize: Number(event.target.value) }))}
-                    >
-                      {[100, 125, 150, 175, 200].map(size => <option key={size} value={size}>{size}%</option>)}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="admin-student-contrast" className="form-label">Contraste</label>
-                    <select
-                      id="admin-student-contrast"
-                      className="form-input"
-                      value={accessibilityForm.contrast}
-                      onChange={event => setAccessibilityForm(current => ({ ...current, contrast: event.target.value }))}
-                    >
-                      {CONTRAST_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
-                  </div>
-                  <div style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
-                    {ACCESSIBILITY_TOGGLES.map(({ field, label }) => (
-                      <label key={field} htmlFor={`admin-student-${field}`} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <input
-                          id={`admin-student-${field}`}
-                          type="checkbox"
-                          checked={accessibilityForm[field]}
-                          onChange={event => setAccessibilityForm(current => ({ ...current, [field]: event.target.checked }))}
-                        />
-                        <span>{label}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <p className="form-hint" style={{ marginBottom: 14 }}>
-                    La guía de voz de AccesoEdu no activa ni reemplaza NVDA, JAWS, VoiceOver o TalkBack.
-                  </p>
-                </>
-              )}
-              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error" style={{ marginBottom: 12 }}>{actionError}</p>}
-              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setAccessibilityTarget(null)}>Cancelar</button>
+            <form className="admin-modal-layout" onSubmit={handleSaveAccessibilityPreferences}>
+              <aside className="admin-modal-aside admin-modal-aside--accessibility">
+                <span className="admin-modal-aside-icon"><Accessibility size={24} aria-hidden="true" /></span>
+                <p className="admin-modal-aside-kicker">AJUSTES PERSONALIZABLES</p>
+                <h3>{accessibilityTarget.nombre}</h3>
+                <p>Adapta la lectura y la visualización a las preferencias del estudiante.</p>
+                <div className="admin-modal-aside-note">
+                  <Shield size={17} aria-hidden="true" />
+                  <span>Los demás ajustes personalizados del estudiante se conservan; solo se guardan los cambios que realices.</span>
+                </div>
+              </aside>
+
+              <div className="admin-modal-fields">
+                {accessibilityLoading && <p role="status" className="admin-modal-loading">Cargando preferencias actuales…</p>}
+                {accessibilityForm && (
+                  <>
+                    <p className="form-hint admin-modal-updated-note">
+                      Los cambios se guardan en la cuenta y se aplican cuando el estudiante recargue o vuelva a ingresar.
+                    </p>
+                    <div className="admin-modal-form-grid">
+                      <div className="form-group">
+                        <label htmlFor="admin-student-font-size" className="form-label">Tamaño de letra</label>
+                        <select
+                          id="admin-student-font-size"
+                          className="form-input"
+                          value={accessibilityForm.fontSize}
+                          onChange={event => setAccessibilityForm(current => ({ ...current, fontSize: Number(event.target.value) }))}
+                        >
+                          {[100, 125, 150, 175, 200].map(size => <option key={size} value={size}>{size}%</option>)}
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label htmlFor="admin-student-contrast" className="form-label">Contraste</label>
+                        <select
+                          id="admin-student-contrast"
+                          className="form-input"
+                          value={accessibilityForm.contrast}
+                          onChange={event => setAccessibilityForm(current => ({ ...current, contrast: event.target.value }))}
+                        >
+                          {CONTRAST_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="admin-accessibility-options">
+                      {ACCESSIBILITY_TOGGLES.map(({ field, label }) => (
+                        <label key={field} className="admin-accessibility-option" htmlFor={`admin-student-${field}`}>
+                          <input
+                            id={`admin-student-${field}`}
+                            type="checkbox"
+                            checked={accessibilityForm[field]}
+                            onChange={event => setAccessibilityForm(current => ({ ...current, [field]: event.target.checked }))}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="admin-modal-profile-description admin-modal-form-full">
+                      La guía de voz de AccesoEdu no activa ni reemplaza NVDA, JAWS, VoiceOver o TalkBack.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {actionError && <p role="alert" aria-live="assertive" className="alert alert-error admin-modal-feedback">{actionError}</p>}
+              <div className="admin-modal-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => setAccessibilityTarget(null)}>Cancelar</button>
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  style={{ flex: 1 }}
                   disabled={busy || accessibilityLoading || !accessibilityForm || Object.keys(accessibilityChanges).length === 0}
                 >
                   <Save size={15} aria-hidden="true" /> {busy ? 'Guardando…' : 'Guardar preferencias'}

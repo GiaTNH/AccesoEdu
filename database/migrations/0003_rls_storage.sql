@@ -143,6 +143,12 @@ GRANT SELECT ON TABLE public.usuarios TO service_role;
 GRANT DELETE ON TABLE public.instituciones TO service_role;
 GRANT UPDATE (rol, activo, debe_cambiar_contrasena)
 ON public.usuarios TO service_role;
+GRANT SELECT ON TABLE public.preferencias_accesibilidad TO service_role;
+GRANT UPDATE (
+  tamano_fuente_pct, contraste, subtitulos, reducir_animaciones, guia_voz,
+  cursor_grande, resaltar_enlaces, regla_lectura, lectura_sin_distracciones,
+  actualizado_en
+) ON public.preferencias_accesibilidad TO service_role;
 
 GRANT UPDATE (nombre, avatar_url, tipo_discapacidad, consentimiento_discapacidad)
 ON public.usuarios TO authenticated;
